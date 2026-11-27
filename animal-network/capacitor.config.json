@@ -1,0 +1,9 @@
+{
+  "appId": "com.dogwood.animalnetwork",
+  "appName": "Animal Network",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0F0D0B"
+  }
+}

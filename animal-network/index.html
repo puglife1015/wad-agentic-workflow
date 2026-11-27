@@ -282,8 +282,6 @@ function rng(seed) { let a = seed >>> 0; return function () { a |= 0; a = (a + 0
 const toDate = (iso) => new Date(iso + 'T12:00:00');
 function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function addDays(iso, n) { const d = toDate(iso); d.setDate(d.getDate() + n); return fmt(d); }
-const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-function cnDate(iso) { const d = toDate(iso); return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()]; }
 
 /* ---------- breeds & avatars ---------- */
 const BREEDS = {
@@ -380,52 +378,78 @@ const COLUMBIA = [[-117.9,49],[-118.2,48.4],[-118.9,47.95],[-119.7,48.05],[-120.
 const SNAKE = [[-117.04,46.42],[-117.6,46.6],[-118.4,46.6],[-119.0,46.2]];
 const PEAKS = [[-121.81,48.78],[-121.76,46.85],[-122.19,46.19],[-121.49,46.2],[-121.1,48.1]];
 
+/* ---------- language ---------- */
+const LANG = () => (state && state.me && state.me.lang) || 'zh';
+const EN = () => LANG() === 'en';
+const T = (zh, en) => (EN() ? en : zh);
+const tx = (o, f) => (EN() && o[f + 'En'] !== undefined ? o[f + 'En'] : o[f]);
+const WEEK_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const WEEK_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const wk = (i) => (EN() ? WEEK_EN : WEEK_ZH)[i];
+function cnDate(iso) { const d = toDate(iso); return EN() ? `${WEEK_EN[d.getDay()]}, ${MON_EN[d.getMonth()]} ${d.getDate()}` : (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK_ZH[d.getDay()]; }
+const BREED_EN = { gsd: 'German Shepherd', aussie: 'Australian Shepherd', corgi: 'Corgi', shiba: 'Shiba Inu', golden: 'Golden Retriever', lab: 'Black Labrador', yellowlab: 'Yellow Labrador', husky: 'Husky', border: 'Border Collie', beagle: 'Beagle', frenchie: 'French Bulldog', samoyed: 'Samoyed', poodle: 'Poodle', dachshund: 'Dachshund', pom: 'Pomeranian', bernese: 'Bernese Mountain Dog', schnauzer: 'Schnauzer', dalmatian: 'Dalmatian' };
+const bn = (k) => (EN() ? BREED_EN[k] : BREEDS[k].name);
+const DEPT_EN = { '工程部': 'Engineering', '产品部': 'Product', '设计部': 'Design', '市场部': 'Marketing', '销售部': 'Sales', '客服部': 'Support', '人事部': 'People', '财务部': 'Finance', '后勤部': 'Operations' };
+const DIST_EN = { '绿湖': 'Green Lake', '巴拉德': 'Ballard', '弗里蒙特': 'Fremont', '国会山': 'Capitol Hill', '大学区': 'U District', '女王安妮': 'Queen Anne', '西西雅图': 'West Seattle', '哥伦比亚城': 'Columbia City', '沃灵福德': 'Wallingford', '贝尔敦': 'Belltown' };
+const TRAIT_EN = { '精力旺盛': 'Full of energy', '爱睡懒觉': 'Loves naps', '吃货': 'Foodie', '社交达人': 'Social butterfly', '有点害羞': 'A little shy', '跑得超快': 'Super fast', '爱玩水': 'Water lover', '爱叼东西': 'Loves to fetch', '超级黏人': 'Super cuddly', '好奇宝宝': 'Curious', '护家小卫士': 'Little guardian', '很会撒娇': 'Sweet talker' };
+const dept = (x) => (EN() ? DEPT_EN[x] || x : x);
+const dist = (x) => (EN() ? DIST_EN[x] || x : x);
+const trait = (x) => (EN() ? TRAIT_EN[x] || x : x);
+const dn = (d) => (EN() ? d.nameEn || d.name : d.name);
+const owner = (d) => (EN() ? d.ownerEn || d.owner : d.owner);
+const txt = (v) => (Array.isArray(v) ? (EN() ? v[1] : v[0]) : v);
+const ln = (k) => tx(LOCS[k], 'name');
+
+/* ---------- places ---------- */
 const RAIN_ACT = true;
 const LOCS = {
-  dogwood: { name: '西雅图', sub: 'Seattle · 家和 Dogwood 公司', lon: -122.33, lat: 47.61, travel: 0, desc: 'Dogwood 公司的总部在这里。110 只狗狗都在 Dogwood 上班，下班后住在西雅图各个街区。', acts: [
-    { id: 'work', t: '去 Dogwood 上班', d: '工作日打卡，日薪 60 金币', e: 35, c: 60, p: -2, once: true, weekday: true },
-    { id: 'walk', t: '绿湖公园散步', d: '绕湖一圈 4.5 公里', e: 10, h: 4, p: 6, out: RAIN_ACT },
-    { id: 'run', t: '发现公园越野跑', d: '穿过树林跑到灯塔', e: 20, h: 9, p: 4, out: RAIN_ACT },
-    { id: 'cafe', t: '国会山咖啡馆', d: '点一杯 Puppuccino 奶泡', e: 5, c: -8, p: 9 },
-    { id: 'fish', t: '派克市场守鱼摊', d: '兼职：帮老板看着三文鱼', e: 30, c: 45, p: -3, once: true },
-    { id: 'needle', t: '太空针观景台', d: '在 184 米高处看雷尼尔山', e: 10, c: -15, p: 10, once: true },
-    { id: 'vet', t: '大学区宠物医院', d: '全身体检和打疫苗', e: 10, c: -60, h: 25, once: true }
+  dogwood: { name: '西雅图', nameEn: 'Seattle', sub: 'Seattle · 家和 Dogwood 公司', subEn: 'Home and Dogwood HQ', lon: -122.33, lat: 47.61, travel: 0,
+    desc: 'Dogwood 公司的总部在这里。110 只狗狗都在 Dogwood 上班，下班后住在西雅图各个街区。', descEn: 'Dogwood HQ is here. All 110 dogs work at Dogwood and live in Seattle neighborhoods after hours.', acts: [
+    { id: 'work', t: '去 Dogwood 上班', tEn: 'Go to work at Dogwood', d: '工作日打卡，日薪 60 金币', dEn: 'Weekdays only. Pays 60 coins a day', e: 35, c: 60, p: -2, once: true, weekday: true },
+    { id: 'walk', t: '绿湖公园散步', tEn: 'Walk around Green Lake', d: '绕湖一圈 4.5 公里', dEn: 'One 4.5 km loop of the lake', e: 10, h: 4, p: 6, out: RAIN_ACT },
+    { id: 'run', t: '发现公园越野跑', tEn: 'Trail run at Discovery Park', d: '穿过树林跑到灯塔', dEn: 'Through the woods to the lighthouse', e: 20, h: 9, p: 4, out: RAIN_ACT },
+    { id: 'cafe', t: '国会山咖啡馆', tEn: 'Capitol Hill café', d: '点一杯 Puppuccino 奶泡', dEn: 'Order a puppuccino', e: 5, c: -8, p: 9 },
+    { id: 'fish', t: '派克市场守鱼摊', tEn: 'Guard a Pike Place fish stall', d: '兼职：帮老板看着三文鱼', dEn: 'Side gig: keep an eye on the salmon', e: 30, c: 45, p: -3, once: true },
+    { id: 'needle', t: '太空针观景台', tEn: 'Space Needle deck', d: '在 184 米高处看雷尼尔山', dEn: 'See Mount Rainier from 184 m up', e: 10, c: -15, p: 10, once: true },
+    { id: 'vet', t: '大学区宠物医院', tEn: 'U District vet', d: '全身体检和打疫苗', dEn: 'Full checkup and shots', e: 10, c: -60, h: 25, once: true }
   ]},
-  tacoma: { name: '塔科马', sub: 'Tacoma', lon: -122.44, lat: 47.25, travel: 12, desc: '南湾边的港口城市，海滨步道很适合遛弯。', acts: [
-    { id: 'ruston', t: 'Ruston Way 海滨步道', d: '看货轮进港', e: 15, h: 6, p: 6, out: RAIN_ACT },
-    { id: 'glass', t: '玻璃博物馆门口晒太阳', d: '假装自己是艺术品', e: 5, p: 5 }
+  tacoma: { name: '塔科马', nameEn: 'Tacoma', sub: 'Tacoma', subEn: 'South Sound', lon: -122.44, lat: 47.25, travel: 12, desc: '南湾边的港口城市，海滨步道很适合遛弯。', descEn: 'A port city on the South Sound with a great waterfront walk.', acts: [
+    { id: 'ruston', t: 'Ruston Way 海滨步道', tEn: 'Ruston Way waterfront', d: '看货轮进港', dEn: 'Watch the cargo ships come in', e: 15, h: 6, p: 6, out: RAIN_ACT },
+    { id: 'glass', t: '玻璃博物馆门口晒太阳', tEn: 'Sunbathe at the Museum of Glass', d: '假装自己是艺术品', dEn: 'Pretend to be an art piece', e: 5, p: 5 }
   ]},
-  olympic: { name: '奥林匹克半岛', sub: 'Olympic NP', lon: -123.6, lat: 47.8, travel: 35, desc: '坐渡轮过海，霍河雨林的苔藓比你的毛还厚。', acts: [
-    { id: 'hoh', t: '霍河雨林探险', d: '闻遍每一棵大云杉', e: 35, h: 12, p: 14, once: true, out: RAIN_ACT }
+  olympic: { name: '奥林匹克半岛', nameEn: 'Olympic Peninsula', sub: 'Olympic NP', subEn: 'Olympic National Park', lon: -123.6, lat: 47.8, travel: 35, desc: '坐渡轮过海，霍河雨林的苔藓比你的毛还厚。', descEn: 'Take the ferry across. The moss in the Hoh Rain Forest is thicker than your coat.', acts: [
+    { id: 'hoh', t: '霍河雨林探险', tEn: 'Explore the Hoh Rain Forest', d: '闻遍每一棵大云杉', dEn: 'Sniff every giant spruce', e: 35, h: 12, p: 14, once: true, out: RAIN_ACT }
   ]},
-  sanjuan: { name: '圣胡安群岛', sub: 'San Juan Islands', lon: -123.0, lat: 48.55, travel: 40, desc: '渡轮穿过群岛，运气好能看到虎鲸群。', acts: [
-    { id: 'whale', t: '观鲸船', d: '对着虎鲸叫三声', e: 20, c: -20, p: 20, once: true },
-    { id: 'lavender', t: '薰衣草农场打滚', d: '回家香一整天', e: 10, p: 8 }
+  sanjuan: { name: '圣胡安群岛', nameEn: 'San Juan Islands', sub: 'San Juan Islands', subEn: 'By ferry', lon: -123.0, lat: 48.55, travel: 40, desc: '渡轮穿过群岛，运气好能看到虎鲸群。', descEn: 'The ferry weaves through the islands. With luck you will see orcas.', acts: [
+    { id: 'whale', t: '观鲸船', tEn: 'Whale-watching boat', d: '对着虎鲸叫三声', dEn: 'Bark at the orcas three times', e: 20, c: -20, p: 20, once: true },
+    { id: 'lavender', t: '薰衣草农场打滚', tEn: 'Roll in a lavender farm', d: '回家香一整天', dEn: 'Smell nice all day', e: 10, p: 8 }
   ]},
-  bellingham: { name: '贝灵汉', sub: 'Bellingham', lon: -122.48, lat: 48.75, travel: 25, desc: '靠近加拿大的大学城，山和海都在门口。', acts: [
-    { id: 'chuck', t: 'Chuckanut 海岸小路', d: '海边悬崖上的步道', e: 20, h: 8, p: 8, out: RAIN_ACT }
+  bellingham: { name: '贝灵汉', nameEn: 'Bellingham', sub: 'Bellingham', subEn: 'Near the border', lon: -122.48, lat: 48.75, travel: 25, desc: '靠近加拿大的大学城，山和海都在门口。', descEn: 'A college town near Canada, with mountains and sea at the door.', acts: [
+    { id: 'chuck', t: 'Chuckanut 海岸小路', tEn: 'Chuckanut coast trail', d: '海边悬崖上的步道', dEn: 'A cliffside path above the water', e: 20, h: 8, p: 8, out: RAIN_ACT }
   ]},
-  leavenworth: { name: '莱文沃斯', sub: 'Leavenworth', lon: -120.66, lat: 47.6, travel: 35, desc: '翻过喀斯喀特山就到了巴伐利亚风格小镇。', acts: [
-    { id: 'village', t: '小镇广场逛街', d: '跟着手风琴音乐摇尾巴', e: 15, p: 12 },
-    { id: 'ginger', t: '买一块狗狗姜饼', d: '无糖配方，放心吃', e: 2, c: -10, p: 6, meal: true }
+  leavenworth: { name: '莱文沃斯', nameEn: 'Leavenworth', sub: 'Leavenworth', subEn: 'Bavarian village', lon: -120.66, lat: 47.6, travel: 35, desc: '翻过喀斯喀特山就到了巴伐利亚风格小镇。', descEn: 'Over the Cascades lies a Bavarian-style village.', acts: [
+    { id: 'village', t: '小镇广场逛街', tEn: 'Stroll the village square', d: '跟着手风琴音乐摇尾巴', dEn: 'Wag along to the accordion', e: 15, p: 12 },
+    { id: 'ginger', t: '买一块狗狗姜饼', tEn: 'Buy a dog gingerbread', d: '无糖配方，放心吃', dEn: 'Sugar-free and safe to eat', e: 2, c: -10, p: 6, meal: true }
   ]},
-  wenatchee: { name: '韦纳奇', sub: 'Wenatchee', lon: -120.31, lat: 47.42, travel: 30, desc: '"世界苹果之都"，果园一直缺帮手。', acts: [
-    { id: 'apple', t: '苹果园打工', d: '打工：把掉下来的苹果叼回筐里', e: 40, c: 70, h: 3, p: 2, once: true }
+  wenatchee: { name: '韦纳奇', nameEn: 'Wenatchee', sub: 'Wenatchee', subEn: 'Apple country', lon: -120.31, lat: 47.42, travel: 30, desc: '"世界苹果之都"，果园一直缺帮手。', descEn: '"Apple Capital of the World." The orchards always need help.', acts: [
+    { id: 'apple', t: '苹果园打工', tEn: 'Orchard side gig', d: '打工：把掉下来的苹果叼回筐里', dEn: 'Carry fallen apples back to the basket', e: 40, c: 70, h: 3, p: 2, once: true }
   ]},
-  yakima: { name: '亚基马', sub: 'Yakima', lon: -120.5, lat: 46.6, travel: 35, desc: '阳光充足的山谷，牧场很大。牧羊犬在这里最吃香。', acts: [
-    { id: 'herd', t: '牧场赶羊', d: '打工：牧羊犬品种额外 +35 金币', e: 40, c: 55, p: 6, once: true, herd: 35 }
+  yakima: { name: '亚基马', nameEn: 'Yakima', sub: 'Yakima', subEn: 'Valley ranches', lon: -120.5, lat: 46.6, travel: 35, desc: '阳光充足的山谷，牧场很大。牧羊犬在这里最吃香。', descEn: 'A sunny valley with big ranches. Herding dogs are in demand here.', acts: [
+    { id: 'herd', t: '牧场赶羊', tEn: 'Herd sheep on a ranch', d: '打工：牧羊犬品种额外 +35 金币', dEn: 'Herding breeds earn 35 extra coins', e: 40, c: 55, p: 6, once: true, herd: 35 }
   ]},
-  rainier: { name: '雷尼尔山', sub: 'Mount Rainier', lon: -121.76, lat: 46.85, travel: 30, desc: '4392 米的雪山，天晴时在西雅图就能看见它。', acts: [
-    { id: 'paradise', t: '天堂草甸徒步', d: '雪地里留下一串爪印', e: 40, h: 15, p: 12, once: true }
+  rainier: { name: '雷尼尔山', nameEn: 'Mount Rainier', sub: 'Mount Rainier', subEn: 'National park', lon: -121.76, lat: 46.85, travel: 30, desc: '4392 米的雪山，天晴时在西雅图就能看见它。', descEn: 'A 4,392 m snow peak you can see from Seattle on clear days.', acts: [
+    { id: 'paradise', t: '天堂草甸徒步', tEn: 'Hike Paradise meadows', d: '雪地里留下一串爪印', dEn: 'Leave paw prints in the snow', e: 40, h: 15, p: 12, once: true }
   ]},
-  longbeach: { name: '长滩半岛', sub: 'Long Beach', lon: -124.05, lat: 46.4, travel: 40, desc: '45 公里长的沙滩，可以一直跑到累。', acts: [
-    { id: 'beach', t: '沙滩狂奔', d: '追海鸥（永远追不上）', e: 25, h: 10, p: 15, once: true }
+  longbeach: { name: '长滩半岛', nameEn: 'Long Beach', sub: 'Long Beach', subEn: 'Pacific coast', lon: -124.05, lat: 46.4, travel: 40, desc: '45 公里长的沙滩，可以一直跑到累。', descEn: 'A 45 km beach. Run until you drop.', acts: [
+    { id: 'beach', t: '沙滩狂奔', tEn: 'Sprint on the beach', d: '追海鸥（永远追不上）', dEn: 'Chase seagulls (never catch one)', e: 25, h: 10, p: 15, once: true }
   ]},
-  spokane: { name: '斯波坎', sub: 'Spokane', lon: -117.43, lat: 47.66, travel: 50, desc: '州东边的大城市，河滨公园里有瀑布。', acts: [
-    { id: 'falls', t: '河滨公园看瀑布', d: '溅一身水花', e: 15, h: 4, p: 8 }
+  spokane: { name: '斯波坎', nameEn: 'Spokane', sub: 'Spokane', subEn: 'Eastern Washington', lon: -117.43, lat: 47.66, travel: 50, desc: '州东边的大城市，河滨公园里有瀑布。', descEn: 'The big city of the east side, with falls in Riverfront Park.', acts: [
+    { id: 'falls', t: '河滨公园看瀑布', tEn: 'Watch the falls in Riverfront Park', d: '溅一身水花', dEn: 'Get splashed', e: 15, h: 4, p: 8 }
   ]},
-  walla: { name: '瓦拉瓦拉', sub: 'Walla Walla', lon: -118.34, lat: 46.06, travel: 45, desc: '安静的山谷小城，以甜洋葱闻名。', acts: [
-    { id: 'nap', t: '葡萄园里午睡', d: '睡醒体力恢复一点', e: -15, p: 6, once: true }
+  walla: { name: '瓦拉瓦拉', nameEn: 'Walla Walla', sub: 'Walla Walla', subEn: 'Wine valley', lon: -118.34, lat: 46.06, travel: 45, desc: '安静的山谷小城，以甜洋葱闻名。', descEn: 'A quiet valley town famous for sweet onions.', acts: [
+    { id: 'nap', t: '葡萄园里午睡', tEn: 'Nap in a vineyard', d: '睡醒体力恢复一点', dEn: 'Wake up with a bit more energy', e: -15, p: 6, once: true }
   ]}
 };
 const DEPTS = ['工程部', '产品部', '设计部', '市场部', '销售部', '客服部', '人事部', '财务部', '后勤部'];
@@ -433,22 +457,23 @@ const DISTRICTS = ['绿湖', '巴拉德', '弗里蒙特', '国会山', '大学�
 
 /* ---------- items ---------- */
 const ITEMS = {
-  kibble:   { n: '一袋狗粮', ico: '🥣', type: 'food', price: 12, h: 4, p: 1, d: '吃饱了才有力气。健康 +4' },
-  salmon:   { n: '三文鱼干', ico: '🐟', type: 'food', price: 20, h: 6, p: 6, d: '派克市场直供。健康 +6 幸福 +6' },
-  bone:     { n: '牛骨头', ico: '🦴', type: 'treat', price: 15, p: 8, d: '啃一下午。幸福 +8' },
-  vitamins: { n: '维生素', ico: '💊', type: 'treat', price: 30, h: 12, d: '雨季必备。健康 +12' },
-  ball:     { n: '网球', ico: '🎾', type: 'toy', price: 10, p: 5, d: '每天能玩一次。幸福 +5' },
-  frisbee:  { n: '飞盘', ico: '🥏', type: 'toy', price: 25, p: 8, h: 2, d: '每天能玩一次。幸福 +8' },
-  squirrel: { n: '毛绒松鼠', ico: '🐿️', type: 'toy', price: 18, p: 6, d: '会吱吱叫。每天一次 幸福 +6' },
-  raincoat: { n: '黄色雨衣', ico: '🧥', type: 'gear', price: 60, d: '穿上后下雨天户外活动不扣幸福' },
-  sweater:  { n: '圣诞毛衣', ico: '🧶', type: 'gear', price: 45, d: '参加节日活动幸福额外 +8' },
-  bandana:  { n: '海鹰队围巾', ico: '🧣', type: 'gear', price: 35, d: '朋友见了更喜欢你：一起玩好感 +4' }
+  kibble:   { n: '一袋狗粮', nEn: 'Bag of kibble', type: 'food', price: 12, h: 4, p: 1, d: '吃饱了才有力气。健康 +4', dEn: 'Fuel for the day. Health +4' },
+  salmon:   { n: '三文鱼干', nEn: 'Salmon jerky', type: 'food', price: 20, h: 6, p: 6, d: '派克市场直供。健康 +6 幸福 +6', dEn: 'Straight from Pike Place. Health +6, Happiness +6' },
+  bone:     { n: '牛骨头', nEn: 'Beef bone', type: 'treat', price: 15, p: 8, d: '啃一下午。幸福 +8', dEn: 'Chew all afternoon. Happiness +8' },
+  vitamins: { n: '维生素', nEn: 'Vitamins', type: 'treat', price: 30, h: 12, d: '雨季必备。健康 +12', dEn: 'A rainy-season must. Health +12' },
+  ball:     { n: '网球', nEn: 'Tennis ball', type: 'toy', price: 10, p: 5, d: '每天能玩一次。幸福 +5', dEn: 'Play once a day. Happiness +5' },
+  frisbee:  { n: '飞盘', nEn: 'Frisbee', type: 'toy', price: 25, p: 8, h: 2, d: '每天能玩一次。幸福 +8', dEn: 'Play once a day. Happiness +8' },
+  squirrel: { n: '毛绒松鼠', nEn: 'Plush squirrel', type: 'toy', price: 18, p: 6, d: '会吱吱叫。每天一次 幸福 +6', dEn: 'It squeaks. Once a day, Happiness +6' },
+  raincoat: { n: '黄色雨衣', nEn: 'Yellow raincoat', type: 'gear', price: 60, d: '穿上后下雨天户外活动不扣幸福', dEn: 'Rain no longer hurts happiness outdoors' },
+  sweater:  { n: '圣诞毛衣', nEn: 'Holiday sweater', type: 'gear', price: 45, d: '参加节日活动幸福额外 +8', dEn: 'Holiday events give +8 extra happiness' },
+  bandana:  { n: '海鹰队围巾', nEn: 'Seahawks bandana', type: 'gear', price: 35, d: '朋友见了更喜欢你：一起玩好感 +4', dEn: 'Friends like it: +4 friendship when playing' }
 };
+const iname = (k) => tx(ITEMS[k], 'n');
 
 const ICON_PATHS = {
   kibble: '<path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8 8.5c1-1.5 2.5-1.5 3.5 0M13 7.5c1-1.5 2.5-1.5 3.5 0"/>',
   salmon: '<path d="M3 12c3-4 8-5 12-3l4-3v12l-4-3c-4 2-9 1-12-3Z"/><circle cx="7.5" cy="11" r=".8" fill="currentColor"/>',
-  bone: '<path d="M7.5 9.5 14.5 16.5M6 5a2 2 0 0 0-3 2.5A2 2 0 0 0 5.5 11L8 8.5M18 19a2 2 0 0 0 3-2.5A2 2 0 0 0 18.5 13L16 15.5M5.5 11 8 8.5M13 5.5 15.5 8M18.5 13 16 15.5M11 18.5 8.5 16"/><path d="M9 8 16 15"/>',
+  bone: '<path d="M8.5 10.5l5 5"/><path d="M7.2 11.8a2.3 2.3 0 1 1-3-3 2.3 2.3 0 1 1 3-3l2.6 2.6M16.8 12.2a2.3 2.3 0 1 1 3 3 2.3 2.3 0 1 1-3 3l-2.6-2.6"/>',
   vitamins: '<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="m9.5 15.5 5-7"/>',
   ball: '<circle cx="12" cy="12" r="8.5"/><path d="M4.5 8c3 2 3 6 0 8M19.5 8c-3 2-3 6 0 8"/>',
   frisbee: '<ellipse cx="12" cy="12" rx="9" ry="4.5"/><ellipse cx="12" cy="11.2" rx="4.5" ry="1.8"/>',
@@ -468,7 +493,7 @@ const wxIcon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const COIN = '<i class="coin-i" aria-hidden="true"></i>';
 
 /* ---------- residents ---------- */
-const NAMES = ['豆豆','可乐','布丁','奶茶','Lucky','Momo','年糕','旺财','糯米','芝麻','Coco','Teddy','Luna','Milo','Hazel','小黑','大黄','汤圆','饺子','包子','馒头','花卷','果冻','雪球','星星','阿福','Bailey','Charlie','Daisy','Oscar','Rocky','Ruby','Sadie','Toby','Winston','Zoe','Biscuit','Pepper','Maple','Olive','Ziggy','Mochi','栗子','核桃','咖啡','拿铁','摩卡','椰子','芒果','橙子','桃子','樱桃','西瓜','土豆','地瓜','玉米','毛毛','球球','团子','嘟嘟','乐乐','欢欢','贝贝','晶晶','妞妞','虎子','大壮','闪电','雷雷','云朵','小雨','雨点','彩虹','Rainier','Pike','Hops','Juniper','Cedar','Willow','Aspen','Fern','Moss','Pebble','Otter','Salmon','Puget','Orca','Kona','Nori','Tofu','Dumpling','Waffle','Pancake','Nacho','Pretzel','Bagel','Peanut','Cookie','Sesame','Sushi','Ramen','Boba','Latte','Taro','Lychee','Kiwi','Juju','Bruno','Rex'];
+const NAMES = ['豆豆|Doudou','可乐|Cola','布丁|Pudding','奶茶|Milk Tea','Lucky','Momo','年糕|Niangao','旺财|Wangcai','糯米|Nuomi','芝麻|Zhima','Coco','Teddy','Luna','Milo','Hazel','小黑|Blackie','大黄|Goldie','汤圆|Tangyuan','饺子|Jiaozi','包子|Bao','馒头|Mantou','花卷|Huajuan','果冻|Jelly','雪球|Snowball','星星|Star','阿福|Afu','Bailey','Charlie','Daisy','Oscar','Rocky','Ruby','Sadie','Toby','Winston','Zoe','Biscuit','Pepper','Maple','Olive','Ziggy','Mochi','栗子|Chestnut','核桃|Walnut','咖啡|Coffee','拿铁|Natie','摩卡|Mocha','椰子|Coconut','芒果|Mango','橙子|Orange','桃子|Peach','樱桃|Cherry','西瓜|Melon','土豆|Potato','地瓜|Yam','玉米|Corn','毛毛|Maomao','球球|Qiuqiu','团子|Tuanzi','嘟嘟|Dudu','乐乐|Lele','欢欢|Huanhuan','贝贝|Beibei','晶晶|Jingjing','妞妞|Niuniu','虎子|Huzi','大壮|Dazhuang','闪电|Flash','雷雷|Thunder','云朵|Cloud','小雨|Drizzle','雨点|Raindrop','彩虹|Rainbow','Rainier','Pike','Hops','Juniper','Cedar','Willow','Aspen','Fern','Moss','Pebble','Otter','Salmon','Puget','Orca','Kona','Nori','Tofu','Dumpling','Waffle','Pancake','Nacho','Pretzel','Bagel','Peanut','Cookie','Sesame','Sushi','Ramen','Boba','Latte','Taro','Lychee','Kiwi','Juju','Bruno','Rex'];
 const TRAITS = ['精力旺盛', '爱睡懒觉', '吃货', '社交达人', '有点害羞', '跑得超快', '爱玩水', '爱叼东西', '超级黏人', '好奇宝宝', '护家小卫士', '很会撒娇'];
 const NPC_COUNT = 109;
 function genDogs() {
@@ -476,14 +501,14 @@ function genDogs() {
   const keys = Object.keys(BREEDS);
   const favs = Object.keys(ITEMS).filter((k) => ITEMS[k].type !== 'gear');
   const pick = (a) => a[Math.floor(r() * a.length)];
-  const dogs = [{ id: 1, name: 'Bella', owner: '杰夫', en: 'Jeff', breed: 'aussie', photo: 'bella', home: '巴拉德', dept: '产品部', trait: '精力旺盛', fav: 'frisbee', bday: '12-09' }];
+  const dogs = [{ id: 1, name: 'Bella', nameEn: 'Bella', owner: '杰夫', ownerEn: 'Jeff', en: 'Jeff', breed: 'aussie', photo: 'bella', home: '巴拉德', dept: '产品部', trait: '精力旺盛', fav: 'frisbee', bday: '12-09' }];
   const used = new Set(['Bella']);
   for (let i = 0; dogs.length < NPC_COUNT; i++) {
-    let name = NAMES[i % NAMES.length];
-    if (used.has(name)) name += (Math.floor(i / NAMES.length) + 1);
+    let [name, nameEn] = NAMES[i % NAMES.length].split('|'); nameEn = nameEn || name;
+    if (used.has(name)) { const n = Math.floor(i / NAMES.length) + 1; name += n; nameEn += ' ' + n; }
     used.add(name);
     const m = 1 + Math.floor(r() * 12), d = 1 + Math.floor(r() * 28);
-    dogs.push({ id: dogs.length + 1, name, breed: pick(keys.filter((k) => k !== 'gsd' || r() < .4)), home: pick(DISTRICTS), dept: pick(DEPTS), trait: pick(TRAITS), fav: pick(favs), bday: String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') });
+    dogs.push({ id: dogs.length + 1, name, nameEn, breed: pick(keys.filter((k) => k !== 'gsd' || r() < .4)), home: pick(DISTRICTS), dept: pick(DEPTS), trait: pick(TRAITS), fav: pick(favs), bday: String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') });
   }
   return dogs;
 }
@@ -493,51 +518,56 @@ const AWAY = Object.keys(LOCS).filter((k) => k !== 'dogwood');
 function dogWhere(dog, day) { const r = rng(hash(dog.id + '@' + day)); return r() < 0.84 ? 'dogwood' : AWAY[Math.floor(r() * AWAY.length)]; }
 
 /* ---------- weather ---------- */
+const WXN = { snow: ['小雪', 'Light snow'], rain: ['小雨', 'Light rain'], shower: ['阵雨', 'Showers'], cloud: ['阴天', 'Overcast'], partly: ['多云', 'Partly cloudy'], sun: ['晴', 'Sunny'] };
 function weather(day) {
   const r = rng(hash('wx' + day))(); const m = toDate(day).getMonth();
   const wet = [10, 11, 0, 1, 2].includes(m);
   const base = { 0: 6, 1: 8, 2: 10, 3: 13, 4: 17, 5: 20, 6: 24, 7: 24, 8: 20, 9: 15, 10: 10, 11: 7 }[m];
   const t = base + Math.round(rng(hash('t' + day))() * 4 - 2);
-  if (wet) { if (m <= 1 && r < .08) return { k: 'snow', i: wxIcon('snow'), n: '小雪', t: t - 4 }; if (r < .62) return { k: 'rain', i: wxIcon('rain'), n: '小雨', t }; if (r < .9) return { k: 'cloud', i: wxIcon('cloud'), n: '阴天', t }; return { k: 'sun', i: wxIcon('sun'), n: '晴', t: t + 2 }; }
-  if (r < .25) return { k: 'rain', i: wxIcon('rain'), n: '阵雨', t }; if (r < .5) return { k: 'cloud', i: wxIcon('cloud'), n: '多云', t }; return { k: 'sun', i: wxIcon('sun'), n: '晴', t: t + 2 };
+  const W = (k, nk, tt) => ({ k, i: wxIcon(k), n: txt(WXN[nk]), t: tt });
+  if (wet) { if (m <= 1 && r < .08) return W('snow', 'snow', t - 4); if (r < .62) return W('rain', 'rain', t); if (r < .9) return W('cloud', 'cloud', t); return W('sun', 'sun', t + 2); }
+  if (r < .25) return W('rain', 'shower', t); if (r < .5) return W('cloud', 'partly', t); return W('sun', 'sun', t + 2);
 }
 
 /* ---------- events ---------- */
 const FIXED = [
-  { date: '2026-11-28', title: '宠物店周末大促', loc: 'dogwood', sale: true, d: '今天商店全场半价' },
-  { date: '2026-12-05', title: '莱文沃斯圣诞点灯节', loc: 'leavenworth', p: 18, fest: true, d: '整个小镇一起亮灯' },
-  { date: '2026-12-06', title: '莱文沃斯圣诞点灯节', loc: 'leavenworth', p: 18, fest: true, d: '第二晚，人少一点' },
-  { date: '2026-12-12', title: '圣胡安冬季观鲸团', loc: 'sanjuan', fee: 15, p: 16, d: '团体票便宜，坐同一条船' },
-  { date: '2026-12-18', title: 'Dogwood 年终派对', loc: 'dogwood', p: 18, fest: true, bond: 5, d: '全公司 110 只狗狗都会来' },
-  { date: '2026-12-19', title: '西雅图圣诞毛衣游行', loc: 'dogwood', p: 14, fest: true, d: '从派克市场走到太空针' },
-  { date: '2026-12-24', title: '太空针平安夜派对', loc: 'dogwood', fee: 10, p: 15, fest: true, d: '有狗狗专属蛋糕' },
-  { date: '2026-12-31', title: '跨年毯子派对', loc: 'dogwood', p: 12, h: 2, d: '一起躲烟花声，盖毯子看电影' },
-  { date: '2027-01-04', title: 'Dogwood 新年开工会', loc: 'dogwood', p: 8, bond: 3, d: '新一年的目标：多吃少掉毛' },
-  { date: '2027-01-09', title: '雷尼尔雪地徒步团', loc: 'rainier', p: 14, h: 16, d: '向导带队，记得早点出发' },
-  { date: '2027-01-16', title: '斯波坎冰雪嘉年华', loc: 'spokane', p: 15, d: '冰雕和雪地拔河' },
-  { date: '2027-02-14', title: '情人节狗饼干交换会', loc: 'dogwood', p: 12, d: '带上饼干交新朋友', bond: 4 }
+  { date: '2026-11-28', title: '宠物店周末大促', titleEn: 'Pet shop weekend sale', loc: 'dogwood', sale: true, d: '今天商店全场半价', dEn: 'Everything in the shop is half price today' },
+  { date: '2026-12-05', title: '莱文沃斯圣诞点灯节', titleEn: 'Leavenworth Village of Lights', loc: 'leavenworth', p: 18, fest: true, d: '整个小镇一起亮灯', dEn: 'The whole village lights up' },
+  { date: '2026-12-06', title: '莱文沃斯圣诞点灯节', titleEn: 'Leavenworth Village of Lights', loc: 'leavenworth', p: 18, fest: true, d: '第二晚，人少一点', dEn: 'Second night, smaller crowd' },
+  { date: '2026-12-12', title: '圣胡安冬季观鲸团', titleEn: 'San Juan winter whale tour', loc: 'sanjuan', fee: 15, p: 16, d: '团体票便宜，坐同一条船', dEn: 'Group tickets, everyone on one boat' },
+  { date: '2026-12-18', title: 'Dogwood 年终派对', titleEn: 'Dogwood year-end party', loc: 'dogwood', p: 18, fest: true, bond: 5, d: '全公司 110 只狗狗都会来', dEn: 'All 110 dogs at the company will be there' },
+  { date: '2026-12-19', title: '西雅图圣诞毛衣游行', titleEn: 'Seattle holiday sweater parade', loc: 'dogwood', p: 14, fest: true, d: '从派克市场走到太空针', dEn: 'From Pike Place to the Space Needle' },
+  { date: '2026-12-24', title: '太空针平安夜派对', titleEn: 'Space Needle Christmas Eve party', loc: 'dogwood', fee: 10, p: 15, fest: true, d: '有狗狗专属蛋糕', dEn: 'With a cake just for dogs' },
+  { date: '2026-12-31', title: '跨年毯子派对', titleEn: 'New Year blanket party', loc: 'dogwood', p: 12, h: 2, d: '一起躲烟花声，盖毯子看电影', dEn: 'Hide from the fireworks under blankets with a movie' },
+  { date: '2027-01-04', title: 'Dogwood 新年开工会', titleEn: 'Dogwood New Year kickoff', loc: 'dogwood', p: 8, bond: 3, d: '新一年的目标：多吃少掉毛', dEn: 'Goal for the year: eat more, shed less' },
+  { date: '2027-01-09', title: '雷尼尔雪地徒步团', titleEn: 'Rainier snow hike', loc: 'rainier', p: 14, h: 16, d: '向导带队，记得早点出发', dEn: 'Guided group. Leave early' },
+  { date: '2027-01-16', title: '斯波坎冰雪嘉年华', titleEn: 'Spokane winter carnival', loc: 'spokane', p: 15, d: '冰雕和雪地拔河', dEn: 'Ice sculptures and snow tug-of-war' },
+  { date: '2027-02-14', title: '情人节狗饼干交换会', titleEn: "Valentine's biscuit swap", loc: 'dogwood', p: 12, d: '带上饼干交新朋友', dEn: 'Bring biscuits, make friends', bond: 4 }
 ];
 function eventsOn(day) {
   const out = [];
   const dow = toDate(day).getDay();
-  if (day === START) out.push({ id: 'onboard', date: day, title: '建立 Profile（新手必做）', loc: 'dogwood', task: true, d: '介绍你自己，奖励 100 金币' });
-  if (dow === 5) out.push({ id: 'tea-' + day, date: day, title: 'Dogwood 周五下午茶', loc: 'dogwood', p: 8, bond: 2, d: '公司茶水间，各部门同事都来', weekly: true });
-  if (dow === 6) out.push({ id: 'gl-' + day, date: day, title: '绿湖狗狗聚会', loc: 'dogwood', p: 12, h: 3, bond: 3, d: '每周六上午 10 点，湖边草坪', weekly: true });
-  if (dow === 3) out.push({ id: 'pk-' + day, date: day, title: '派克市场领养日志愿', loc: 'dogwood', p: 10, bond: 1, d: '陪等待领养的小狗玩一下午', weekly: true });
+  if (day === START) out.push({ id: 'onboard', date: day, title: '建立 Profile（新手必做）', titleEn: 'Create your profile (required)', loc: 'dogwood', task: true, d: '介绍你自己，奖励 100 金币', dEn: 'Introduce yourself and earn 100 coins' });
+  if (dow === 5) out.push({ id: 'tea-' + day, date: day, title: 'Dogwood 周五下午茶', titleEn: 'Dogwood Friday tea', loc: 'dogwood', p: 8, bond: 2, d: '公司茶水间，各部门同事都来', dEn: 'In the office kitchen, every team drops by', weekly: true });
+  if (dow === 6) out.push({ id: 'gl-' + day, date: day, title: '绿湖狗狗聚会', titleEn: 'Green Lake dog meetup', loc: 'dogwood', p: 12, h: 3, bond: 3, d: '每周六上午 10 点，湖边草坪', dEn: 'Saturdays at 10 am on the lakeside lawn', weekly: true });
+  if (dow === 3) out.push({ id: 'pk-' + day, date: day, title: '派克市场领养日志愿', titleEn: 'Pike Place adoption day', loc: 'dogwood', p: 10, bond: 1, d: '陪等待领养的小狗玩一下午', dEn: 'Spend the afternoon with pups waiting for homes', weekly: true });
   FIXED.forEach((f, i) => { if (f.date === day) out.push(Object.assign({ id: 'fx' + i }, f)); });
   const md = day.slice(5);
-  DOGS.forEach((dg) => { if (dg.bday === md && (state.me.friends[dg.id] || 0) > 0) out.push({ id: 'bd' + dg.id + '-' + day, date: day, title: dg.name + '的生日派对', loc: 'dogwood', p: 10, friend: dg.id, d: '送个礼物会更开心', bday: true }); });
+  DOGS.forEach((dg) => { if (dg.bday === md && (state.me.friends[dg.id] || 0) > 0) out.push({ id: 'bd' + dg.id + '-' + day, date: day, title: dg.name + '的生日派对', titleEn: (dg.nameEn || dg.name) + "'s birthday party", loc: 'dogwood', p: 10, friend: dg.id, d: '送个礼物会更开心', dEn: 'A gift will make it even better', bday: true }); });
   state.custom.forEach((c) => { if (c.date === day) out.push(c); });
   return out;
 }
+const et = (e) => tx(e, 'title');
+const ed = (e) => tx(e, 'd');
 
 /* ---------- state ---------- */
+const defaultLang = () => { try { return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; } catch (e) { return 'zh'; } };
 function newGame() {
   return {
     v: 1, day: START, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: START.slice(0, 7), calSel: START,
-    me: { name: '夏雨荷', breed: 'gsd', photo: 'xia', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
+    me: { name: '夏雨荷', lang: defaultLang(), breed: 'gsd', photo: 'xia', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
     custom: [], joined: {}, attended: {}, seq: 1,
-    ledger: [{ day: START, desc: '入职 Dogwood 的安家费', amt: 300 }],
+    ledger: [{ day: START, desc: ['入职 Dogwood 的安家费', 'Dogwood signing bonus'], amt: 300 }],
     hist: [{ day: START, c: 300, h: 80, p: 75 }]
   };
 }
@@ -550,9 +580,9 @@ function load() {
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
 
-function money(amt, desc) {
+function money(amt, zh, en) {
   state.me.coins += amt;
-  state.ledger.unshift({ day: state.day, desc, amt });
+  state.ledger.unshift({ day: state.day, desc: [zh, en || zh], amt });
   if (state.ledger.length > 120) state.ledger.length = 120;
 }
 function apply(fx) {
@@ -561,13 +591,14 @@ function apply(fx) {
   if (fx.p) m.happiness = clamp(m.happiness + fx.p);
   if (fx.e) m.energy = clamp(m.energy - fx.e);
 }
+const sg = (n) => (n > 0 ? '+' : '') + n;
 function fxLine(o) {
   const s = [];
-  if (o.c) s.push(`<span class="c">${o.c > 0 ? '+' : ''}${o.c} 金币</span>`);
-  if (o.fee) s.push(`<span class="c">-${o.fee} 金币</span>`);
-  if (o.h) s.push(`<span class="h">健康 ${o.h > 0 ? '+' : ''}${o.h}</span>`);
-  if (o.p) s.push(`<span class="p">幸福 ${o.p > 0 ? '+' : ''}${o.p}</span>`);
-  if (o.e) s.push(`<span class="e">体力 ${o.e > 0 ? '-' + o.e : '+' + (-o.e)}</span>`);
+  if (o.c) s.push(`<span class="c">${sg(o.c)} ${T('金币', 'coins')}</span>`);
+  if (o.fee) s.push(`<span class="c">-${o.fee} ${T('金币', 'coins')}</span>`);
+  if (o.h) s.push(`<span class="h">${T('健康', 'Health')} ${sg(o.h)}</span>`);
+  if (o.p) s.push(`<span class="p">${T('幸福', 'Happiness')} ${sg(o.p)}</span>`);
+  if (o.e) s.push(`<span class="e">${T('体力', 'Energy')} ${o.e > 0 ? '-' + o.e : '+' + (-o.e)}</span>`);
   return `<div class="fx">${s.join('')}</div>`;
 }
 
@@ -587,11 +618,11 @@ function meter(label, v, color) { return `<div class="meter"><div class="lab"><s
 function renderTop() {
   const m = state.me, w = weather(state.day);
   $('#top').innerHTML = `<div class="top-row">
-      <div class="brand">${ava(m.breed, 40, 'me', true)}<div style="min-width:0"><h1>${esc(m.name)}</h1><div class="date">${cnDate(state.day)} · ${w.i} ${w.t}° · 在${LOCS[m.loc].name}</div></div></div>
+      <div class="brand">${ava(m.breed, 40, 'me', true)}<div style="min-width:0"><h1>${esc(m.name)}</h1><div class="date">${cnDate(state.day)} · ${w.i} ${w.t}° · ${T('在', 'in ')}${ln(m.loc)}</div></div></div>
       <span class="chip coin${m.coins < 0 ? ' neg' : ''}">${COIN}${m.coins}</span>
-      <button class="sleep-btn" data-act="sleep">睡觉 ›</button>
+      <button class="sleep-btn" data-act="sleep">${T('睡觉', 'Sleep')} ›</button>
     </div>
-    <div class="meters">${meter('健康', m.health, 'var(--health)')}${meter('幸福', m.happiness, 'var(--happy)')}${meter('体力', m.energy, 'var(--energy)')}</div>`;
+    <div class="meters">${meter(T('健康', 'Health'), m.health, 'var(--health)')}${meter(T('幸福', 'Happiness'), m.happiness, 'var(--happy)')}${meter(T('体力', 'Energy'), m.energy, 'var(--energy)')}</div>`;
 }
 function flower(s) {
   return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true">${[0, 90, 180, 270].map((a) => `<path d="M20 20 C13 15 13 5 20 3 C27 5 27 15 20 20 Z" transform="rotate(${a + 45} 20 20)" fill="#F2EADF" stroke="#9C5F27" stroke-width="1.6"/>`).join('')}<circle cx="20" cy="20" r="4" fill="#3A5636"/></svg>`;
@@ -599,14 +630,14 @@ function flower(s) {
 
 /* ---------- tabs ---------- */
 const TABS = [
-  ['map', '地图', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
-  ['friends', '朋友', '<circle cx="9" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M15 15.5c3 0 5.5 1.8 5.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
-  ['items', '物品', '<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
-  ['cal', '活动', '<rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17 M8 3v4 M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/>'],
-  ['stats', '我的', '<path d="M4 20V11 M10 20V5 M16 20v-7 M21 20H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>']
+  ['map', ['地图', 'Map'], '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
+  ['friends', ['朋友', 'Friends'], '<circle cx="9" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M15 15.5c3 0 5.5 1.8 5.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
+  ['items', ['物品', 'Items'], '<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
+  ['cal', ['活动', 'Events'], '<rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17 M8 3v4 M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/>'],
+  ['stats', ['我的', 'Me'], '<path d="M4 20V11 M10 20V5 M16 20v-7 M21 20H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>']
 ];
 function renderTabs() {
-  $('#tabs').innerHTML = TABS.map(([k, l, ic]) => `<button role="tab" aria-selected="${state.tab === k}" data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, l, ic]) => `<button role="tab" aria-selected="${state.tab === k}" data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${txt(l)}</button>`).join('');
 }
 
 /* ---------- map tab ---------- */
@@ -623,7 +654,7 @@ function renderMap() {
     const anchor = pos === 'l' ? 'end' : pos === 'r' ? 'start' : 'middle';
     const lx = pos === 'l' ? x - off : pos === 'r' ? x + off : x;
     const ly = pos === 't' ? y - 13 : pos === 'b' ? y + 24 : y + 5;
-    return `<g class="pin${k === sel ? ' sel' : ''}" data-act="pick" data-v="${k}" role="button" tabindex="0" aria-label="${l.name}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/>${mark}<text x="${lx}" y="${ly}" text-anchor="${anchor}">${l.name}</text></g>`;
+    return `<g class="pin${k === sel ? ' sel' : ''}" data-act="pick" data-v="${k}" role="button" tabindex="0" aria-label="${ln(k)}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/>${mark}<text x="${lx}" y="${ly}" text-anchor="${anchor}">${ln(k)}</text></g>`;
   }).join('');
   const meL = LOCS[m.loc];
   const mx = PX(meL.lon), my = PY(meL.lat) - 36, mph = photoOf('me');
@@ -638,13 +669,15 @@ function renderMap() {
     const closed = a.weekday && [0, 6].includes(toDate(state.day).getDay());
     const herd = a.herd && BREEDS[m.breed].herding;
     const fx = { c: a.c ? a.c + (herd ? a.herd : 0) : 0, h: a.h, p: a.p, e: a.e };
-    return `<div class="act"><div class="grow"><div class="t">${a.t}${a.out ? ' <span class="tag">户外</span>' : ''}${a.weekday ? ' <span class="tag gold">上班</span>' : a.c > 0 ? ' <span class="tag gold">兼职</span>' : ''}</div><div class="d">${a.d}</div>${fxLine(fx)}</div>
-      <button class="btn sm" data-act="do" data-v="${a.id}" ${!isHere || used || closed ? 'disabled' : ''}>${closed ? '周末休息' : used ? (a.weekday ? '今天打过卡' : '今天做过了') : '去做'}</button></div>`;
+    const tag = a.weekday ? ` <span class="tag gold">${T('上班', 'Work')}</span>` : a.c > 0 ? ` <span class="tag gold">${T('兼职', 'Side gig')}</span>` : '';
+    const label = closed ? T('周末休息', 'Closed on weekends') : used ? (a.weekday ? T('今天打过卡', 'Clocked in today') : T('今天做过了', 'Done today')) : T('去做', 'Go');
+    return `<div class="act"><div class="grow"><div class="t">${tx(a, 't')}${a.out ? ` <span class="tag">${T('户外', 'Outdoors')}</span>` : ''}${tag}</div><div class="d">${tx(a, 'd')}</div>${fxLine(fx)}</div>
+      <button class="btn sm" data-act="do" data-v="${a.id}" ${!isHere || used || closed ? 'disabled' : ''}>${label}</button></div>`;
   }).join('');
   const todayEv = eventsOn(state.day).filter((e) => e.loc === sel && !e.sale);
   $('#main').innerHTML = `
     <div class="map-wrap">
-      <svg viewBox="0 0 548 345" role="img" aria-label="华盛顿州地图">
+      <svg viewBox="0 0 548 345" role="img" aria-label="${T('华盛顿州地图', 'Map of Washington State')}">
         <defs><linearGradient id="landg" x1="0" x2="548" y1="0" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset=".1" stop-color="var(--forest)"/><stop offset=".32" stop-color="var(--forest-2)"/><stop offset=".43" stop-color="var(--alpine)"/>
           <stop offset=".5" stop-color="var(--forest-2)"/><stop offset=".6" stop-color="var(--steppe)"/><stop offset=".92" stop-color="var(--palouse)"/></linearGradient>
@@ -655,50 +688,50 @@ function renderMap() {
         <polyline points="${pts(COLUMBIA)}" fill="none" stroke="var(--river)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         <polyline points="${pts(SNAKE)}" fill="none" stroke="var(--river)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         ${peaks}
-        <text x="${PX(-121.2)}" y="${PY(46.75)}" font-size="12" fill="var(--muted)" font-weight="700" letter-spacing="3" transform="rotate(-80 ${PX(-121.2)} ${PY(46.75)})">喀斯喀特山脉</text>
-        <text x="14" y="330" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">太平洋</text>
-        <text x="270" y="22" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">加拿大 · 不列颠哥伦比亚</text>
-        <text x="395" y="338" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">俄勒冈</text>
+        <text x="${PX(-121.2)}" y="${PY(46.75)}" font-size="12" fill="var(--muted)" font-weight="700" letter-spacing="${EN() ? 1.5 : 3}" transform="rotate(-80 ${PX(-121.2)} ${PY(46.75)})">${T('喀斯喀特山脉', 'CASCADE RANGE')}</text>
+        <text x="14" y="330" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">${T('太平洋', 'PACIFIC OCEAN')}</text>
+        <text x="270" y="22" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">${T('加拿大 · 不列颠哥伦比亚', 'BRITISH COLUMBIA, CANADA')}</text>
+        <text x="${EN() ? 380 : 395}" y="338" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">${T('俄勒冈', 'OREGON')}</text>
         ${pins}${meMark}
       </svg>
-      <div class="map-cap"><span>华盛顿州 · Dogwood 总部在西雅图</span><span>出门要花路费和 15 体力</span></div>
+      <div class="map-cap"><span>${T('华盛顿州 · Dogwood 总部在西雅图', 'Washington · Dogwood HQ is in Seattle')}</span><span>${T('出门要花路费和 15 体力', 'Trips cost coins and 15 energy')}</span></div>
     </div>
     <div class="card">
-      <div class="loc-head"><div class="grow"><h2>${L.name}</h2><div class="muted" style="font-size:13px">${L.sub}</div></div>
-        ${isHere ? '<span class="tag pink">你在这里</span>' : `<button class="btn" data-act="go" data-v="${sel}">前往 · ${L.travel} 金币</button>`}</div>
-      <p class="muted" style="margin:8px 0 0;font-size:14px">${L.desc}</p>
-      ${todayEv.map((e) => `<div class="act ev-today" style="margin-top:10px"><div class="grow"><div class="t">今天的活动：${esc(e.title)}</div><div class="d">${esc(e.d || '')}</div></div><button class="btn sm pink" data-act="tab" data-v="cal">去看看</button></div>`).join('')}
+      <div class="loc-head"><div class="grow"><h2>${ln(sel)}</h2><div class="muted" style="font-size:13px">${tx(L, 'sub')}</div></div>
+        ${isHere ? `<span class="tag pink">${T('你在这里', 'You are here')}</span>` : `<button class="btn" data-act="go" data-v="${sel}">${T('前往', 'Go')} · ${L.travel} ${T('金币', 'coins')}</button>`}</div>
+      <p class="muted" style="margin:8px 0 0;font-size:14px">${tx(L, 'desc')}</p>
+      ${todayEv.map((e) => `<div class="act ev-today" style="margin-top:10px"><div class="grow"><div class="t">${T('今天的活动：', 'Today: ')}${esc(et(e))}</div><div class="d">${esc(ed(e) || '')}</div></div><button class="btn sm pink" data-act="tab" data-v="cal">${T('去看看', 'View')}</button></div>`).join('')}
       <div class="acts">${acts}</div>
-      ${!isHere ? '<p class="muted" style="font-size:12px;margin:10px 0 0">先到这里才能做这些事。</p>' : ''}
+      ${!isHere ? `<p class="muted" style="font-size:12px;margin:10px 0 0">${T('先到这里才能做这些事。', 'Travel here first to do these.')}</p>` : ''}
     </div>
     <div class="card">
-      <div class="section-title"><h2>此刻在${L.name}的狗狗</h2><small>${here.length} 只${friendsHere.length ? ` · ${friendsHere.length} 个朋友` : ''}</small></div>
-      ${showDogs.length ? `<div class="dog-row">${showDogs.map((d) => `<button class="dog-mini" data-act="dog" data-v="${d.id}">${ava(d.breed, 48, d.id)}<span>${m.friends[d.id] ? '♥ ' : ''}${esc(d.name)}</span></button>`).join('')}</div>` : '<div class="empty">今天这里没有别的狗狗。</div>'}
+      <div class="section-title"><h2>${T(`此刻在${ln(sel)}的狗狗`, `Dogs in ${ln(sel)} now`)}</h2><small>${T(`${here.length} 只`, `${here.length}`)}${friendsHere.length ? T(` · ${friendsHere.length} 个朋友`, ` · ${friendsHere.length} friends`) : ''}</small></div>
+      ${showDogs.length ? `<div class="dog-row">${showDogs.map((d) => `<button class="dog-mini" data-act="dog" data-v="${d.id}">${ava(d.breed, 48, d.id)}<span>${m.friends[d.id] ? '♥ ' : ''}${esc(dn(d))}</span></button>`).join('')}</div>` : `<div class="empty">${T('今天这里没有别的狗狗。', 'No other dogs here today.')}</div>`}
     </div>`;
 }
 
-const heroHTML = (k, h, t) => `<div class="hero"><img src="${PHOTOS.duo}" alt="德国牧羊犬夏雨荷和澳大利亚牧羊犬 Bella"><div class="txt"><span class="k">${k}</span><h2>${h}</h2><p>${t}</p></div></div>`;
+const heroHTML = (k, h, t) => `<div class="hero"><img src="${PHOTOS.duo}" alt="${T('德国牧羊犬夏雨荷和澳大利亚牧羊犬 Bella', 'German Shepherd Xia Yuhe and Australian Shepherd Bella')}"><div class="txt"><span class="k">${k}</span><h2>${h}</h2><p>${t}</p></div></div>`;
 
 /* ---------- friends tab ---------- */
-function hearts(v) { const n = Math.round((v || 0) / 20); return `<span class="hearts" aria-label="好感 ${v || 0}">${'♥'.repeat(n)}<b>${'♥'.repeat(5 - n)}</b></span>`; }
+function hearts(v) { const n = Math.round((v || 0) / 20); return `<span class="hearts" aria-label="${T('好感', 'Friendship')} ${v || 0}">${'♥'.repeat(n)}<b>${'♥'.repeat(5 - n)}</b></span>`; }
 function renderFriends() {
   const m = state.me;
   const q = state.q.trim().toLowerCase();
   let list = DOGS.filter((d) => state.fview === 'all' || m.friends[d.id]);
-  if (q) list = list.filter((d) => (d.name + d.en + (d.owner || '') + BREEDS[d.breed].name + d.home + d.dept).toLowerCase().includes(q));
+  if (q) list = list.filter((d) => [d.name, d.nameEn, d.owner, d.ownerEn, BREEDS[d.breed].name, BREED_EN[d.breed], d.home, DIST_EN[d.home], d.dept, DEPT_EN[d.dept]].join(' ').toLowerCase().includes(q));
   list.sort((a, b) => (m.friends[b.id] || -1) - (m.friends[a.id] || -1) || a.id - b.id);
   const nf = Object.keys(m.friends).length;
   $('#main').innerHTML = `
-    ${heroHTML('Dogwood · 西雅图', '朋友', `公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`)}
-    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">我的朋友 ${nf}</button><button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">全部同事 ${DOGS.length}</button></div>
-    <input id="fq" type="search" placeholder="搜名字、品种、部门或街区，比如 柯基 / 设计部" value="${esc(state.q)}" aria-label="搜索狗狗">
+    ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('朋友', 'Friends'), T(`公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`, `${DOGS.length + 1} coworkers at the company. You know ${nf} so far.`))}
+    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">${T('我的朋友', 'My friends')} ${nf}</button><button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">${T('全部同事', 'All coworkers')} ${DOGS.length}</button></div>
+    <input id="fq" type="search" placeholder="${T('搜名字、品种、部门或街区，比如 柯基 / 设计部', 'Search name, breed, team or neighborhood, e.g. Corgi / Design')}" value="${esc(state.q)}" aria-label="${T('搜索狗狗', 'Search dogs')}">
     <div class="list">${list.length ? list.map((d) => {
       const f = m.friends[d.id];
       const where = dogWhere(d, state.day);
-      return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="查看${esc(d.name)}">${ava(d.breed, 52, d.id)}</button>
-        <div class="grow"><div class="name">${esc(d.name)}${d.owner ? ` <span class="tag gold">玩家 ${esc(d.owner)}</span>` : ''} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${BREEDS[d.breed].name} · ${d.dept} · 住${d.home}${where !== 'dogwood' ? ` · 今天在${LOCS[where].name}` : ''}</div></div>
-        <div class="btns">${f !== undefined ? `<button class="btn sm ghost" data-act="play" data-v="${d.id}">一起玩</button><button class="btn sm pink" data-act="gift" data-v="${d.id}">送礼</button>` : `<button class="btn sm" data-act="add" data-v="${d.id}">加好友</button>`}</div></div>`;
-    }).join('') : `<div class="empty">${state.fview === 'mine' && !q ? '还没有朋友，去「全部同事」里认识一下吧。' : '没找到这只狗狗。'}</div>`}</div>`;
+      return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="${T('查看', 'View ')}${esc(dn(d))}">${ava(d.breed, 52, d.id)}</button>
+        <div class="grow"><div class="name">${esc(dn(d))}${d.owner ? ` <span class="tag gold">${T('玩家', 'Player')} ${esc(owner(d))}</span>` : ''} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${bn(d.breed)} · ${dept(d.dept)} · ${T('住', '')}${dist(d.home)}${where !== 'dogwood' ? T(` · 今天在${ln(where)}`, ` · in ${ln(where)} today`) : ''}</div></div>
+        <div class="btns">${f !== undefined ? `<button class="btn sm ghost" data-act="play" data-v="${d.id}">${T('一起玩', 'Play')}</button><button class="btn sm pink" data-act="gift" data-v="${d.id}">${T('送礼', 'Gift')}</button>` : `<button class="btn sm" data-act="add" data-v="${d.id}">${T('加好友', 'Add friend')}</button>`}</div></div>`;
+    }).join('') : `<div class="empty">${state.fview === 'mine' && !q ? T('还没有朋友，去「全部同事」里认识一下吧。', 'No friends yet. Meet some in All coworkers.') : T('没找到这只狗狗。', 'No dog matches that search.')}</div>`}</div>`;
   const fq = $('#fq');
   fq.addEventListener('input', () => { state.q = fq.value; const pos = fq.selectionStart; renderFriends(); const n = $('#fq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} });
 }
@@ -710,19 +743,19 @@ function renderItems() {
   const owned = Object.keys(ITEMS).filter((k) => m.inv[k] > 0);
   const sale = eventsOn(state.day).some((e) => e.sale);
   $('#main').innerHTML = `
-    <div class="section-title"><h2>我的背包</h2><small>${m.ate ? '今天吃过饭了' : '今天还没吃饭'}</small></div>
+    <div class="section-title"><h2>${T('我的背包', 'My backpack')}</h2><small>${m.ate ? T('今天吃过饭了', 'Fed today') : T('今天还没吃饭', 'Not fed yet today')}</small></div>
     ${owned.length ? `<div class="items">${owned.map((k) => {
       const it = ITEMS[k]; const eq = m.gear[k]; const usedToy = it.type === 'toy' && m.used['toy' + k];
-      const label = it.type === 'gear' ? (eq ? '脱下' : '穿上') : it.type === 'food' ? '吃' : it.type === 'toy' ? (usedToy ? '今天玩过了' : '玩') : '用';
-      return `<div class="item${eq ? ' equipped' : ''}"><div class="ico">${icon(k)}</div><div class="nm">${it.n}${eq ? ' <span class="tag">穿着</span>' : ''}</div><div class="ds">${it.d}</div>
+      const label = it.type === 'gear' ? (eq ? T('脱下', 'Take off') : T('穿上', 'Wear')) : it.type === 'food' ? T('吃', 'Eat') : it.type === 'toy' ? (usedToy ? T('今天玩过了', 'Played today') : T('玩', 'Play')) : T('用', 'Use');
+      return `<div class="item${eq ? ' equipped' : ''}"><div class="ico">${icon(k)}</div><div class="nm">${iname(k)}${eq ? ` <span class="tag">${T('穿着', 'Wearing')}</span>` : ''}</div><div class="ds">${tx(it, 'd')}</div>
         <div class="foot"><span class="qty">×${m.inv[k]}</span><button class="btn sm" data-act="use" data-v="${k}" ${usedToy ? 'disabled' : ''}>${label}</button></div></div>`;
-    }).join('')}</div>` : '<div class="empty">背包是空的。</div>'}
-    <div class="section-title"><h2>宠物店</h2><small>${sale ? '今天全场半价' : '送货上门，在哪都能买'}</small></div>
+    }).join('')}</div>` : `<div class="empty">${T('背包是空的。', 'Your backpack is empty.')}</div>`}
+    <div class="section-title"><h2>${T('宠物店', 'Pet shop')}</h2><small>${sale ? T('今天全场半价', 'Half price today') : T('送货上门，在哪都能买', 'Delivers anywhere')}</small></div>
     <div class="items">${Object.keys(ITEMS).map((k) => {
       const it = ITEMS[k]; const p = priceOf(k);
       const own = it.type === 'gear' && m.inv[k] > 0;
-      return `<div class="item"><div class="ico">${icon(k)}</div><div class="nm">${it.n}</div><div class="ds">${it.d}</div>
-        <div class="foot"><span class="price">${p !== it.price ? `<s>${it.price}</s>` : ''}${COIN}${p}</span><button class="btn sm ghost" data-act="buy" data-v="${k}" ${own ? 'disabled' : ''}>${own ? '已拥有' : '买'}</button></div></div>`;
+      return `<div class="item"><div class="ico">${icon(k)}</div><div class="nm">${iname(k)}</div><div class="ds">${tx(it, 'd')}</div>
+        <div class="foot"><span class="price">${p !== it.price ? `<s>${it.price}</s>` : ''}${COIN}${p}</span><button class="btn sm ghost" data-act="buy" data-v="${k}" ${own ? 'disabled' : ''}>${own ? T('已拥有', 'Owned') : T('买', 'Buy')}</button></div></div>`;
     }).join('')}</div>`;
 }
 
@@ -737,23 +770,24 @@ function renderCal() {
   const sel = state.calSel;
   const evs = eventsOn(sel);
   const fiveDays = (d) => { const diff = (toDate(d) - toDate(state.day)) / 864e5; return diff >= 0 && diff < 5; };
+  const up = upcoming();
   $('#main').innerHTML = `
     <div class="card">
-      <div class="cal-head"><button class="icon-btn" data-act="month" data-v="-1" aria-label="上个月">‹</button><h2>${y} 年 ${mo} 月</h2><button class="icon-btn" data-act="month" data-v="1" aria-label="下个月">›</button></div>
-      <div class="cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<div class="dow">${w}</div>`).join('')}
+      <div class="cal-head"><button class="icon-btn" data-act="month" data-v="-1" aria-label="${T('上个月', 'Previous month')}">‹</button><h2>${T(`${y} 年 ${mo} 月`, `${MONTH_EN[mo - 1]} ${y}`)}</h2><button class="icon-btn" data-act="month" data-v="1" aria-label="${T('下个月', 'Next month')}">›</button></div>
+      <div class="cal">${(EN() ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['日', '一', '二', '三', '四', '五', '六']).map((w) => `<div class="dow">${w}</div>`).join('')}
       ${trimmed.map((c) => {
         const e = eventsOn(c);
         const cls = ['d', +c.slice(5, 7) !== mo ? 'out' : '', c === state.day ? 'today' : '', c === sel ? 'sel' : '', c < state.day ? 'past' : ''].join(' ');
         const dots = e.slice(0, 3).map((x) => `<i class="${state.joined[x.id] ? 'j' : x.bday ? 'g' : ''}"></i>`).join('');
-        return `<button class="${cls}" data-act="cday" data-v="${c}" aria-label="${cnDate(c)}，${e.length} 个活动">${+c.slice(8)}<span class="dots">${dots}</span>${fiveDays(c) ? `<span class="wxs">${weather(c).i}</span>` : ''}</button>`;
+        return `<button class="${cls}" data-act="cday" data-v="${c}" aria-label="${cnDate(c)}, ${e.length} ${T('个活动', 'events')}">${+c.slice(8)}<span class="dots">${dots}</span>${fiveDays(c) ? `<span class="wxs">${weather(c).i}</span>` : ''}</button>`;
       }).join('')}</div>
-      <div class="legend"><span><i style="background:var(--tan)"></i>活动</span><span><i style="background:var(--ice)"></i>已报名</span><span><i style="background:var(--gold)"></i>朋友生日</span><span>天气只预报 5 天</span></div>
+      <div class="legend"><span><i style="background:var(--tan)"></i>${T('活动', 'Event')}</span><span><i style="background:var(--ice)"></i>${T('已报名', 'Signed up')}</span><span><i style="background:var(--gold)"></i>${T('朋友生日', 'Friend birthday')}</span><span>${T('天气只预报 5 天', '5-day weather forecast')}</span></div>
     </div>
-    <div class="section-title"><h2>${cnDate(sel)}</h2><small>${sel === state.day ? '今天' : sel < state.day ? '已经过去' : ''}</small></div>
-    ${evs.length ? evs.map(evCard).join('') : '<div class="empty">这天还没有活动。</div>'}
-    ${sel >= state.day ? `<button class="btn ghost" data-act="newev">在这天办一个活动</button>` : ''}
-    <div class="section-title"><h2>接下来两周</h2><small>${upcoming().length} 个</small></div>
-    ${upcoming().map(evCard).join('') || '<div class="empty">最近没有活动。</div>'}`;
+    <div class="section-title"><h2>${cnDate(sel)}</h2><small>${sel === state.day ? T('今天', 'Today') : sel < state.day ? T('已经过去', 'Past') : ''}</small></div>
+    ${evs.length ? evs.map(evCard).join('') : `<div class="empty">${T('这天还没有活动。', 'Nothing planned this day.')}</div>`}
+    ${sel >= state.day ? `<button class="btn ghost" data-act="newev">${T('在这天办一个活动', 'Host an event this day')}</button>` : ''}
+    <div class="section-title"><h2>${T('接下来两周', 'Next two weeks')}</h2><small>${up.length}</small></div>
+    ${up.map(evCard).join('') || `<div class="empty">${T('最近没有活动。', 'No events coming up.')}</div>`}`;
 }
 function upcoming() { const out = []; for (let i = 1; i <= 14; i++) out.push(...eventsOn(addDays(state.day, i)).filter((e) => !e.weekly)); return out; }
 function evCard(e) {
@@ -761,17 +795,16 @@ function evCard(e) {
   const isToday = e.date === state.day, past = e.date < state.day;
   const joined = state.joined[e.id], done = state.attended[e.id];
   const fx = e.sale ? '' : e.task ? fxLine({ c: 100 }) : fxLine({ fee: e.fee, h: e.h, p: e.p, e: 20 });
-  const L = LOCS[e.loc];
   let btns = '';
-  if (e.task) btns = state.me.profileDone ? '<span class="tag">已完成 · +100 金币</span>' : '<button class="btn sm" data-act="profile">去建立</button>';
-  else if (e.sale) btns = isToday ? '<button class="btn sm" data-act="tab" data-v="items">去逛商店</button>' : '';
-  else if (done) btns = '<span class="tag">参加过了</span>';
-  else if (isToday) btns = state.me.loc === e.loc ? `<button class="btn sm" data-act="attend" data-v="${e.id}">现在参加</button>` : `<button class="btn sm ghost" data-act="go" data-v="${e.loc}">先去${L.name}</button>`;
-  else if (!past) btns = `<button class="btn sm ${joined ? 'ghost' : ''}" data-act="rsvp" data-v="${e.id}" data-d="${e.date}">${joined ? '取消报名' : '报名'}</button>`;
-  const who = e.invited ? e.invited.map((id) => dogById(id)).filter(Boolean).map((x) => x.name).join('、') : '';
-  return `<div class="ev"><div class="when"><b>${d.getDate()}</b><small>${d.getMonth() + 1}月 ${WEEK[d.getDay()]}</small></div>
-    <div class="grow"><div class="t">${esc(e.title)} ${joined && !done ? '<span class="tag">已报名</span>' : ''}${e.custom ? ' <span class="tag pink">我办的</span>' : ''}</div>
-    <div class="d">${L.name}${e.d ? ' · ' + esc(e.d) : ''}${who ? ' · 邀请了 ' + esc(who) : ''}</div>${fx}<div class="btns">${btns}</div></div></div>`;
+  if (e.task) btns = state.me.profileDone ? `<span class="tag">${T('已完成 · +100 金币', 'Done · +100 coins')}</span>` : `<button class="btn sm" data-act="profile">${T('去建立', 'Create')}</button>`;
+  else if (e.sale) btns = isToday ? `<button class="btn sm" data-act="tab" data-v="items">${T('去逛商店', 'Go shopping')}</button>` : '';
+  else if (done) btns = `<span class="tag">${T('参加过了', 'Attended')}</span>`;
+  else if (isToday) btns = state.me.loc === e.loc ? `<button class="btn sm" data-act="attend" data-v="${e.id}">${T('现在参加', 'Join now')}</button>` : `<button class="btn sm ghost" data-act="go" data-v="${e.loc}">${T(`先去${ln(e.loc)}`, `Go to ${ln(e.loc)} first`)}</button>`;
+  else if (!past) btns = `<button class="btn sm ${joined ? 'ghost' : ''}" data-act="rsvp" data-v="${e.id}" data-d="${e.date}">${joined ? T('取消报名', 'Cancel') : T('报名', 'Sign up')}</button>`;
+  const who = e.invited ? e.invited.map((id) => dogById(id)).filter(Boolean).map(dn).join(T('、', ', ')) : '';
+  return `<div class="ev"><div class="when"><b>${d.getDate()}</b><small>${EN() ? MON_EN[d.getMonth()] : (d.getMonth() + 1) + '月'} ${wk(d.getDay())}</small></div>
+    <div class="grow"><div class="t">${esc(et(e))} ${joined && !done ? `<span class="tag">${T('已报名', 'Signed up')}</span>` : ''}${e.custom ? ` <span class="tag pink">${T('我办的', 'Hosted by me')}</span>` : ''}</div>
+    <div class="d">${ln(e.loc)}${ed(e) ? ' · ' + esc(ed(e)) : ''}${who ? T(' · 邀请了 ', ' · Invited ') + esc(who) : ''}</div>${fx}<div class="btns">${btns}</div></div></div>`;
 }
 function findEvent(id, date) { return eventsOn(date || state.day).find((e) => e.id === id); }
 
@@ -792,31 +825,38 @@ function renderStats() {
   const inc = week.filter((l) => l.amt > 0).reduce((a, b) => a + b.amt, 0);
   const out = week.filter((l) => l.amt < 0).reduce((a, b) => a + b.amt, 0);
   const days = Math.round((toDate(state.day) - toDate(START)) / 864e5) + 1;
-  const mood = m.happiness >= 80 ? '超级开心' : m.happiness >= 55 ? '心情不错' : m.happiness >= 30 ? '有点闷闷不乐' : '很难过，需要朋友';
+  const mood = m.happiness >= 80 ? T('超级开心', 'Over the moon') : m.happiness >= 55 ? T('心情不错', 'In a good mood') : m.happiness >= 30 ? T('有点闷闷不乐', 'A bit down') : T('很难过，需要朋友', 'Sad and needs friends');
   $('#main').innerHTML = `
-    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(m.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[m.breed].name} · Dogwood ${esc(m.dept || '工程部')} · 入职第 ${days} 天</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">编辑</button></div>
-    <div class="section-title"><h2>指数</h2><small>最近 14 天</small></div>
+    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(m.name)}</h2><div class="muted" style="font-size:13px">${bn(m.breed)} · Dogwood ${esc(dept(m.dept || '工程部'))} · ${T(`入职第 ${days} 天`, `Day ${days} at work`)}</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">${T('编辑', 'Edit')}</button></div>
+    <div class="section-title"><h2>${T('指数', 'Stats')}</h2><small>${T('最近 14 天', 'Last 14 days')}</small></div>
     <div class="stat-grid">
-      <div class="stat"><span class="k">财务</span><span class="v" style="color:${m.coins < 0 ? 'var(--danger)' : 'var(--gold)'}">${m.coins}</span>${spark('c', 'var(--gold)')}<span class="s">金币</span></div>
-      <div class="stat"><span class="k">健康</span><span class="v" style="color:var(--health)">${m.health}</span>${spark('h', 'var(--health)')}<span class="s">满分 100</span></div>
-      <div class="stat"><span class="k">幸福</span><span class="v" style="color:var(--happy)">${m.happiness}</span>${spark('p', 'var(--happy)')}<span class="s">满分 100</span></div>
+      <div class="stat"><span class="k">${T('财务', 'MONEY')}</span><span class="v" style="color:${m.coins < 0 ? 'var(--danger)' : 'var(--gold)'}">${m.coins}</span>${spark('c', 'var(--gold)')}<span class="s">${T('金币', 'coins')}</span></div>
+      <div class="stat"><span class="k">${T('健康', 'HEALTH')}</span><span class="v" style="color:var(--health)">${m.health}</span>${spark('h', 'var(--health)')}<span class="s">${T('满分 100', 'out of 100')}</span></div>
+      <div class="stat"><span class="k">${T('幸福', 'HAPPINESS')}</span><span class="v" style="color:var(--happy)">${m.happiness}</span>${spark('p', 'var(--happy)')}<span class="s">${T('满分 100', 'out of 100')}</span></div>
     </div>
     <div class="card">
-      <div class="section-title"><h2>财务</h2><small>近 7 天</small></div>
+      <div class="section-title"><h2>${T('财务', 'Money')}</h2><small>${T('近 7 天', 'Last 7 days')}</small></div>
       <div class="row" style="margin-top:6px"><div class="money-big${m.coins < 0 ? ' neg' : ''}">${COIN}${m.coins}</div></div>
-      <div class="fx" style="margin-top:6px"><span class="h">收入 +${inc}</span><span class="c">支出 ${out}</span></div>
-      <div class="ledger" style="margin-top:8px">${state.ledger.slice(0, 15).map((l) => `<div><span>${esc(l.desc)}<span class="dt">${cnDate(l.day)}</span></span><span class="amt ${l.amt >= 0 ? 'in' : 'out'}">${l.amt >= 0 ? '+' : ''}${l.amt}</span></div>`).join('')}</div>
+      <div class="fx" style="margin-top:6px"><span class="h">${T('收入', 'In')} +${inc}</span><span class="c">${T('支出', 'Out')} ${out}</span></div>
+      <div class="ledger" style="margin-top:8px">${state.ledger.slice(0, 15).map((l) => `<div><span>${esc(txt(l.desc))}<span class="dt">${cnDate(l.day)}</span></span><span class="amt ${l.amt >= 0 ? 'in' : 'out'}">${sg(l.amt)}</span></div>`).join('')}</div>
     </div>
-    <div class="card"><div class="section-title"><h2>生活小贴士</h2></div>
-      <ul class="tips" style="margin-top:8px">
-        <li>每天要吃一次饭，不然健康 -8。</li>
-        <li>工作日去 Dogwood 上班，日薪 60 金币。周末可以去派克市场、苹果园或亚基马牧场兼职。</li>
-        <li>每周一交 90 金币狗屋房租。</li>
-        <li>西雅图冬天常下雨，没穿雨衣做户外活动会被淋湿，幸福会降。</li>
-        <li>报名的活动没去会扣幸福，朋友生日记得送礼物。</li>
-        <li>在外地过夜要付 35 金币住宿费。</li>
-      </ul></div>
-    <button class="btn ghost" data-act="reset" style="justify-self:start">重新开始游戏</button>`;
+    <div class="card"><div class="section-title"><h2>${T('生活小贴士', 'Tips')}</h2></div>
+      <ul class="tips" style="margin-top:8px">${(EN() ? [
+        'Eat once a day, or lose 8 health.',
+        'Work at Dogwood on weekdays for 60 coins a day. On weekends, pick up side gigs at Pike Place, the Wenatchee orchards or a Yakima ranch.',
+        'Rent is 90 coins every Monday.',
+        'Seattle winters are rainy. Outdoor activities without a raincoat lower happiness.',
+        'Skipping an event you signed up for costs happiness. Bring friends a gift on their birthday.',
+        'Staying overnight outside Seattle costs 35 coins.'
+      ] : [
+        '每天要吃一次饭，不然健康 -8。',
+        '工作日去 Dogwood 上班，日薪 60 金币。周末可以去派克市场、苹果园或亚基马牧场兼职。',
+        '每周一交 90 金币狗屋房租。',
+        '西雅图冬天常下雨，没穿雨衣做户外活动会被淋湿，幸福会降。',
+        '报名的活动没去会扣幸福，朋友生日记得送礼物。',
+        '在外地过夜要付 35 金币住宿费。'
+      ]).map((x) => `<li>${x}</li>`).join('')}</ul></div>
+    <button class="btn ghost" data-act="reset" style="justify-self:start">${T('重新开始游戏', 'Start over')}</button>`;
 }
 
 function shrinkPhoto(file, cb) {
@@ -826,62 +866,72 @@ function shrinkPhoto(file, cb) {
     img.onload = () => {
       const S = 256, c = document.createElement('canvas'); c.width = S; c.height = S;
       const x = c.getContext('2d'); const side = Math.min(img.width, img.height);
-      x.fillStyle = '#F5F8F6'; x.fillRect(0, 0, S, S);
+      x.fillStyle = '#0F0D0B'; x.fillRect(0, 0, S, S);
       x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
       cb(c.toDataURL('image/jpeg', 0.85));
     };
-    img.onerror = () => toast('这张图片打不开，换一张试试');
+    img.onerror = () => toast(T('这张图片打不开，换一张试试', 'That image could not be opened. Try another one.'));
     img.src = fr.result;
   };
   fr.readAsDataURL(file);
 }
-function renderOnboard(edit) {
-  if ($('#onb')) return;
+function renderOnboard(edit, draft) {
+  if ($('#onb') && !draft) return;
   const m = state.me;
-  let photo = m.photo || null;
-  const yr = (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12';
+  const v = draft || { name: m.name, breed: m.breed, dept: m.dept, bio: m.bio || '', bday: (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12', photo: m.photo || null };
+  let photo = v.photo;
   $('#layer').innerHTML = `<div class="onb" id="onb" role="dialog" aria-modal="true" aria-labelledby="onb-t"><div class="onb-in">
-    ${edit ? '' : heroHTML('Animal Network', '欢迎入职 Dogwood', '夏雨荷和 Bella 已经在西雅图等你了。')}
-    <div class="eyebrow">${edit ? '我的资料' : '新手必做'}</div>
+    ${edit ? '' : heroHTML('Animal Network', T('欢迎入职 Dogwood', 'Welcome to Dogwood'), T('夏雨荷和 Bella 已经在西雅图等你了。', 'Xia Yuhe and Bella are waiting for you in Seattle.'))}
+    <div class="eyebrow">${edit ? T('我的资料', 'My profile') : T('新手必做', 'Required first step')}</div>
     <h1 id="onb-t">${edit ? 'Edit Animal Profile' : 'Create Animal Profile'}</h1>
-    ${edit ? '' : '<p class="muted" style="margin:0">欢迎入职 Dogwood！先介绍一下你自己，完成后奖励 100 金币。</p>'}
+    ${edit ? '' : `<p class="muted" style="margin:0">${T('欢迎入职 Dogwood！先介绍一下你自己，完成后奖励 100 金币。', 'Welcome aboard! Introduce yourself and earn 100 coins.')}</p>`}
+    <div class="form"><label id="lang-l">语言 · Language</label>
+      <div class="seg" role="group" aria-labelledby="lang-l"><button type="button" data-lang="zh" aria-pressed="${!EN()}">中文</button><button type="button" data-lang="en" aria-pressed="${EN()}">English</button></div></div>
     <div id="onb-prev" style="justify-self:center"></div>
-    <div class="photo-row"><label class="btn sm" for="onb-file">上传狗狗照片</label><input type="file" id="onb-file" accept="image/*"><button type="button" class="btn sm ghost" id="onb-nophoto">用插画头像</button></div>
+    <div class="photo-row"><label class="btn sm" for="onb-file">${T('上传狗狗照片', 'Upload a photo')}</label><input type="file" id="onb-file" accept="image/*"><button type="button" class="btn sm ghost" id="onb-nophoto">${T('用插画头像', 'Use a portrait instead')}</button></div>
     <form class="form" id="onbform">
-      <label>名字<input type="text" id="onb-name" maxlength="12" value="${esc(m.name)}" required></label>
-      <label>品种<select id="onb-breed">${Object.entries(BREEDS).map(([k, b]) => `<option value="${k}" ${k === m.breed ? 'selected' : ''}>${b.name}${b.herding ? '（牧羊犬）' : ''}</option>`).join('')}</select></label>
-      <label>Dogwood 部门<select id="onb-dept">${DEPTS.map((x) => `<option ${x === m.dept ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <label>生日<input type="date" id="onb-bday" value="${yr}"></label>
-      <label>一句话介绍<input type="text" id="onb-bio" maxlength="40" value="${esc(m.bio || '')}" placeholder="例如：工程部最会接飞盘的德牧"></label>
-      <button class="btn" type="submit" style="padding:13px">${edit ? '保存' : '创建 Profile · 领 100 金币'}</button>
-      ${edit ? '<button class="btn ghost" type="button" data-act="close">取消</button>' : ''}
+      <label>${T('名字', 'Name')}<input type="text" id="onb-name" maxlength="16" value="${esc(v.name)}" required></label>
+      <label>${T('品种', 'Breed')}<select id="onb-breed">${Object.keys(BREEDS).map((k) => `<option value="${k}" ${k === v.breed ? 'selected' : ''}>${bn(k)}${BREEDS[k].herding ? T('（牧羊犬）', ' (herding)') : ''}</option>`).join('')}</select></label>
+      <label>${T('Dogwood 部门', 'Team at Dogwood')}<select id="onb-dept">${DEPTS.map((x) => `<option value="${x}" ${x === v.dept ? 'selected' : ''}>${dept(x)}</option>`).join('')}</select></label>
+      <label>${T('生日', 'Birthday')}<input type="date" id="onb-bday" value="${v.bday}"></label>
+      <label>${T('一句话介绍', 'One-line bio')}<input type="text" id="onb-bio" maxlength="60" value="${esc(v.bio)}" placeholder="${T('例如：工程部最会接飞盘的德牧', 'e.g. The best frisbee catcher in Engineering')}"></label>
+      <button class="btn" type="submit" style="padding:13px">${edit ? T('保存', 'Save') : T('创建 Profile · 领 100 金币', 'Create profile · get 100 coins')}</button>
+      ${edit ? `<button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button>` : ''}
     </form></div></div>`;
+  const read = () => ({ name: $('#onb-name').value, breed: $('#onb-breed').value, dept: $('#onb-dept').value, bio: $('#onb-bio').value, bday: $('#onb-bday').value, photo });
   const prev = () => { const ph = photo ? (PHOTOS[photo] || photo) : null; $('#onb-prev').innerHTML = ava($('#onb-breed').value, 128, 'me', true, ph); $('#onb-nophoto').hidden = !photo; };
   prev();
+  document.querySelectorAll('#onb [data-lang]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (b.dataset.lang === LANG()) return;
+    const d = read(); m.lang = b.dataset.lang; document.documentElement.lang = EN() ? 'en' : 'zh-CN';
+    render(); renderOnboard(edit, d);
+  }));
   $('#onb-breed').addEventListener('change', prev);
   $('#onb-nophoto').addEventListener('click', () => { photo = null; prev(); });
   $('#onb-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; shrinkPhoto(f, (url) => { photo = url; prev(); }); });
   $('#onbform').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('#onb-name').value.trim();
-    if (!name) { toast('给自己起个名字吧'); return; }
+    if (!name) { toast(T('给自己起个名字吧', 'Give yourself a name')); return; }
     m.name = name; m.breed = $('#onb-breed').value; m.dept = $('#onb-dept').value; m.photo = photo;
     const bd = $('#onb-bday').value; if (bd) m.bday = bd.slice(5);
     m.bio = $('#onb-bio').value.trim();
     const first = !m.profileDone;
     m.profileDone = true;
     if (first) {
-      money(100, '新手任务：建立 Profile');
+      money(100, '新手任务：建立 Profile', 'First task: create your profile');
       const last = state.hist[state.hist.length - 1]; if (last && last.day === state.day) last.c = m.coins;
     }
     $('#layer').innerHTML = '';
     render();
-    toast(first ? 'Profile 建好了！+100 金币' : '保存好了');
+    toast(first ? T('Profile 建好了！+100 金币', 'Profile created! +100 coins') : T('保存好了', 'Saved'));
   });
 }
 
 /* ---------- render ---------- */
 function render() {
+  document.documentElement.lang = EN() ? 'en' : 'zh-CN';
   renderTop(); renderTabs();
   ({ map: renderMap, friends: renderFriends, items: renderItems, cal: renderCal, stats: renderStats })[state.tab]();
   if (!state.me.profileDone) renderOnboard();
@@ -889,7 +939,7 @@ function render() {
 }
 
 /* ---------- actions ---------- */
-function needEnergy(n) { if (n > 0 && state.me.energy < n) { toast('体力不够了，回家睡一觉吧'); return false; } return true; }
+function needEnergy(n) { if (n > 0 && state.me.energy < n) { toast(T('体力不够了，回家睡一觉吧', 'Not enough energy. Time to sleep.')); return false; } return true; }
 function bond(id, n) { const m = state.me; m.friends[id] = Math.min(100, (m.friends[id] || 0) + n); }
 
 const ACT = {
@@ -899,55 +949,56 @@ const ACT = {
     const m = state.me, L = LOCS[d.v]; if (m.loc === d.v) return;
     const cost = Math.max(L.travel, LOCS[m.loc].travel);
     if (!needEnergy(15)) return;
-    if (m.coins < cost) { toast(`路费要 ${cost} 金币，钱不够`); return; }
-    money(-cost, `路费：${LOCS[m.loc].name} → ${L.name}`);
+    if (m.coins < cost) { toast(T(`路费要 ${cost} 金币，钱不够`, `The trip costs ${cost} coins. Not enough money.`)); return; }
+    money(-cost, `路费：${LOCS[m.loc].name} → ${L.name}`, `Travel: ${LOCS[m.loc].nameEn} → ${L.nameEn}`);
     m.energy = clamp(m.energy - 15); m.loc = d.v; state.sel = d.v;
-    toast(`到${L.name}啦！`); render();
+    toast(T(`到${L.name}啦！`, `Arrived in ${L.nameEn}!`)); render();
   },
   do(d) {
     const m = state.me, a = LOCS[m.loc].acts.find((x) => x.id === d.v); if (!a) return;
     if (a.once && m.used[m.loc + a.id]) return;
-    if (a.weekday && [0, 6].includes(toDate(state.day).getDay())) { toast('今天是周末，公司不开门'); return; }
+    if (a.weekday && [0, 6].includes(toDate(state.day).getDay())) { toast(T('今天是周末，公司不开门', 'It is the weekend. The office is closed.')); return; }
     if (!needEnergy(a.e)) return;
     let c = a.c || 0; if (a.herd && BREEDS[m.breed].herding) c += a.herd;
-    if (c < 0 && m.coins < -c) { toast('金币不够'); return; }
+    if (c < 0 && m.coins < -c) { toast(T('金币不够', 'Not enough coins')); return; }
     const fx = { h: a.h, p: a.p, e: a.e };
-    let msg = a.t + ' 完成！';
+    let msg = T(a.t + ' 完成！', a.tEn + ': done!');
     const w = weather(state.day);
     if (a.out && (w.k === 'rain' || w.k === 'snow')) {
-      if (m.gear.raincoat) { fx.p = (fx.p || 0) + 2; msg = '穿着黄雨衣踩水坑，开心！'; }
-      else { fx.p = -3; msg = '没穿雨衣，淋成了落汤狗…幸福 -3'; }
+      if (m.gear.raincoat) { fx.p = (fx.p || 0) + 2; msg = T('穿着黄雨衣踩水坑，开心！', 'Splashing in puddles in a yellow raincoat!'); }
+      else { fx.p = -3; msg = T('没穿雨衣，淋成了落汤狗…幸福 -3', 'No raincoat. Soaked through… Happiness -3'); }
     }
-    if (c) money(c, a.weekday ? 'Dogwood 日薪' : (c > 0 ? '兼职：' : '') + a.t);
+    if (c) { if (a.weekday) money(c, 'Dogwood 日薪', 'Dogwood daily pay'); else money(c, (c > 0 ? '兼职：' : '') + a.t, (c > 0 ? 'Side gig: ' : '') + a.tEn); }
     if (a.meal) m.ate = true;
     apply(fx);
     if (a.once) m.used[m.loc + a.id] = true;
-    if (a.herd && BREEDS[m.breed].herding) msg = '天生的牧羊犬！多赚 ' + a.herd + ' 金币';
+    if (a.herd && BREEDS[m.breed].herding) msg = T('天生的牧羊犬！多赚 ' + a.herd + ' 金币', `A born herder! ${a.herd} extra coins`);
     toast(msg); render();
   },
   dog(d) {
     const dg = dogById(d.v), m = state.me, f = m.friends[dg.id];
     const where = dogWhere(dg, state.day);
-    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dg.name)}</h2>${dg.owner ? `<div style="font-size:13px;font-weight:700">玩家：${esc(dg.owner)}</div>` : ''}<div class="muted" style="font-size:13px">${BREEDS[dg.breed].name} · Dogwood ${dg.dept} · 住在${dg.home}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">好感 ${f}</span>` : ''}</div></div>
-      <div class="fx"><span class="e">性格：${dg.trait}</span><span class="p">最爱：${ITEMS[dg.fav].n}</span><span class="c">生日 ${+dg.bday.slice(0, 2)}月${+dg.bday.slice(3)}日</span></div>
-      <div class="muted" style="font-size:13px">今天在${LOCS[where].name}${where === state.me.loc ? '，就在你附近' : ''}。</div>
-      <div class="row">${f !== undefined ? `<button class="btn" data-act="play" data-v="${dg.id}">一起玩</button><button class="btn pink" data-act="gift" data-v="${dg.id}">送礼</button>` : `<button class="btn" data-act="add" data-v="${dg.id}">加好友</button>`}<button class="btn ghost" data-act="close">关闭</button></div>`);
+    const bd = EN() ? `${MON_EN[+dg.bday.slice(0, 2) - 1]} ${+dg.bday.slice(3)}` : `${+dg.bday.slice(0, 2)}月${+dg.bday.slice(3)}日`;
+    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dn(dg))}</h2>${dg.owner ? `<div style="font-size:13px;font-weight:700">${T('玩家：', 'Player: ')}${esc(owner(dg))}</div>` : ''}<div class="muted" style="font-size:13px">${bn(dg.breed)} · Dogwood ${dept(dg.dept)} · ${T('住在', 'lives in ')}${dist(dg.home)}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">${T('好感', 'Friendship')} ${f}</span>` : ''}</div></div>
+      <div class="fx"><span class="e">${T('性格：', '')}${trait(dg.trait)}</span><span class="p">${T('最爱：', 'Loves: ')}${iname(dg.fav)}</span><span class="c">${T('生日 ', 'Birthday ')}${bd}</span></div>
+      <div class="muted" style="font-size:13px">${T(`今天在${ln(where)}${where === state.me.loc ? '，就在你附近' : ''}。`, `In ${ln(where)} today${where === state.me.loc ? ', right near you' : ''}.`)}</div>
+      <div class="row">${f !== undefined ? `<button class="btn" data-act="play" data-v="${dg.id}">${T('一起玩', 'Play')}</button><button class="btn pink" data-act="gift" data-v="${dg.id}">${T('送礼', 'Gift')}</button>` : `<button class="btn" data-act="add" data-v="${dg.id}">${T('加好友', 'Add friend')}</button>`}<button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button></div>`);
   },
-  add(d) { const dg = dogById(d.v); state.me.friends[dg.id] = 10; toast(`你和${dg.name}成为朋友了`); closeSheet(); render(); },
+  add(d) { const dg = dogById(d.v); state.me.friends[dg.id] = 10; toast(T(`你和${dg.name}成为朋友了`, `You and ${dn(dg)} are now friends`)); closeSheet(); render(); },
   play(d) {
-    const dg = dogById(d.v), m = state.me;
-    if (dogWhere(dg, state.day) !== m.loc) { toast(`${dg.name}今天在${LOCS[dogWhere(dg, state.day)].name}，不在你附近`); return; }
-    if (m.used['play' + dg.id]) { toast(`今天已经和${dg.name}玩过了`); return; }
+    const dg = dogById(d.v), m = state.me, w = dogWhere(dg, state.day);
+    if (w !== m.loc) { toast(T(`${dg.name}今天在${ln(w)}，不在你附近`, `${dn(dg)} is in ${ln(w)} today, not near you`)); return; }
+    if (m.used['play' + dg.id]) { toast(T(`今天已经和${dg.name}玩过了`, `You already played with ${dn(dg)} today`)); return; }
     if (!needEnergy(10)) return;
     apply({ e: 10, p: 6 }); bond(dg.id, 8 + (m.gear.bandana ? 4 : 0)); m.used['play' + dg.id] = true;
-    toast(`和${dg.name}玩了追尾巴！幸福 +6`); closeSheet(); render();
+    toast(T(`和${dg.name}玩了追尾巴！幸福 +6`, `Played tag with ${dn(dg)}! Happiness +6`)); closeSheet(); render();
   },
   gift(d) {
     const dg = dogById(d.v), m = state.me;
     const owned = Object.keys(m.inv).filter((k) => m.inv[k] > 0 && !(ITEMS[k].type === 'gear' && m.gear[k]));
-    sheet(`<h2>送给${esc(dg.name)}什么？</h2><div class="muted" style="font-size:13px">${esc(dg.name)}最喜欢${ITEMS[dg.fav].n}，送这个好感翻倍。</div>
-      ${owned.length ? `<div class="items">${owned.map((k) => `<button class="item" style="border:0;text-align:left" data-act="give" data-v="${dg.id}" data-k="${k}"><span class="ico">${icon(k)}</span><span class="nm">${ITEMS[k].n}${k === dg.fav ? ' <span class="tag pink">最爱</span>' : ''}</span><span class="qty">×${m.inv[k]}</span></button>`).join('')}</div>` : '<div class="empty">背包里没有能送的东西，先去宠物店买点吧。</div>'}
-      <button class="btn ghost" data-act="close">取消</button>`);
+    sheet(`<h2>${T(`送给${esc(dg.name)}什么？`, `What will you give ${esc(dn(dg))}?`)}</h2><div class="muted" style="font-size:13px">${T(`${esc(dg.name)}最喜欢${iname(dg.fav)}，送这个好感翻倍。`, `${esc(dn(dg))} loves the ${iname(dg.fav).toLowerCase()}. It counts double.`)}</div>
+      ${owned.length ? `<div class="items">${owned.map((k) => `<button class="item" style="border:0;text-align:left" data-act="give" data-v="${dg.id}" data-k="${k}"><span class="ico">${icon(k)}</span><span class="nm">${iname(k)}${k === dg.fav ? ` <span class="tag pink">${T('最爱', 'Favorite')}</span>` : ''}</span><span class="qty">×${m.inv[k]}</span></button>`).join('')}</div>` : `<div class="empty">${T('背包里没有能送的东西，先去宠物店买点吧。', 'Nothing to give. Buy something at the pet shop first.')}</div>`}
+      <button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button>`);
   },
   give(d) {
     const dg = dogById(d.v), m = state.me, k = d.k;
@@ -956,102 +1007,103 @@ const ACT = {
     const n = k === dg.fav ? 20 : 10;
     bond(dg.id, n); apply({ p: 4 });
     const bd = eventsOn(state.day).find((e) => e.friend === dg.id);
-    if (bd) { bond(dg.id, 10); toast(`生日礼物！${dg.name}超感动，好感 +${n + 10}`); }
-    else toast(`${dg.name}收到${ITEMS[k].n}，好感 +${n}`);
+    if (bd) { bond(dg.id, 10); toast(T(`生日礼物！${dg.name}超感动，好感 +${n + 10}`, `A birthday gift! ${dn(dg)} is touched. Friendship +${n + 10}`)); }
+    else toast(T(`${dg.name}收到${iname(k)}，好感 +${n}`, `${dn(dg)} got the ${iname(k).toLowerCase()}. Friendship +${n}`));
     closeSheet(); render();
   },
   fview(d) { state.fview = d.v; render(); },
   buy(d) {
     const m = state.me, p = priceOf(d.v);
-    if (m.coins < p) { toast('金币不够'); return; }
-    money(-p, '宠物店：' + ITEMS[d.v].n); m.inv[d.v] = (m.inv[d.v] || 0) + 1;
-    toast(`买到了${ITEMS[d.v].n}`); render();
+    if (m.coins < p) { toast(T('金币不够', 'Not enough coins')); return; }
+    money(-p, '宠物店：' + ITEMS[d.v].n, 'Pet shop: ' + ITEMS[d.v].nEn); m.inv[d.v] = (m.inv[d.v] || 0) + 1;
+    toast(T(`买到了${iname(d.v)}`, `Bought: ${iname(d.v)}`)); render();
   },
   use(d) {
     const m = state.me, it = ITEMS[d.v]; if (!(m.inv[d.v] > 0)) return;
-    if (it.type === 'gear') { m.gear[d.v] = !m.gear[d.v]; toast(m.gear[d.v] ? `穿上了${it.n}` : `脱下了${it.n}`); render(); return; }
-    if (it.type === 'toy') { if (m.used['toy' + d.v]) return; if (!needEnergy(5)) return; m.used['toy' + d.v] = true; apply({ p: it.p, h: it.h, e: 5 }); toast(`玩${it.n}好开心！`); render(); return; }
+    const n = iname(d.v);
+    if (it.type === 'gear') { m.gear[d.v] = !m.gear[d.v]; toast(m.gear[d.v] ? T(`穿上了${n}`, `Wearing the ${n.toLowerCase()}`) : T(`脱下了${n}`, `Took off the ${n.toLowerCase()}`)); render(); return; }
+    if (it.type === 'toy') { if (m.used['toy' + d.v]) return; if (!needEnergy(5)) return; m.used['toy' + d.v] = true; apply({ p: it.p, h: it.h, e: 5 }); toast(T(`玩${n}好开心！`, `So much fun with the ${n.toLowerCase()}!`)); render(); return; }
     m.inv[d.v]--; if (!m.inv[d.v]) delete m.inv[d.v];
     if (it.type === 'food') m.ate = true;
     apply({ h: it.h, p: it.p });
-    toast(it.type === 'food' ? `吃了${it.n}，饱饱的` : `用了${it.n}`); render();
+    toast(it.type === 'food' ? T(`吃了${n}，饱饱的`, `Ate the ${n.toLowerCase()}. Full!`) : T(`用了${n}`, `Used: ${n}`)); render();
   },
   month(d) { const [y, mo] = state.calMonth.split('-').map(Number); const n = new Date(y, mo - 1 + +d.v, 1, 12); state.calMonth = fmt(n).slice(0, 7); render(); },
   cday(d) { state.calSel = d.v; if (d.v.slice(0, 7) !== state.calMonth) state.calMonth = d.v.slice(0, 7); render(); },
-  rsvp(d) { if (state.joined[d.v]) { delete state.joined[d.v]; toast('已取消报名'); } else { state.joined[d.v] = true; toast('报名成功，记得当天去'); } render(); },
+  rsvp(d) { if (state.joined[d.v]) { delete state.joined[d.v]; toast(T('已取消报名', 'Sign-up canceled')); } else { state.joined[d.v] = true; toast(T('报名成功，记得当天去', 'Signed up. Remember to go on the day.')); } render(); },
   attend(d) {
     const e = findEvent(d.v), m = state.me; if (!e || state.attended[e.id]) return;
-    if (m.loc !== e.loc) { toast(`要先去${LOCS[e.loc].name}`); return; }
+    if (m.loc !== e.loc) { toast(T(`要先去${ln(e.loc)}`, `Go to ${ln(e.loc)} first`)); return; }
     if (!needEnergy(20)) return;
-    if (e.fee) { if (m.coins < e.fee) { toast('金币不够付报名费'); return; } money(-e.fee, '活动：' + e.title); }
+    if (e.fee) { if (m.coins < e.fee) { toast(T('金币不够付报名费', 'Not enough coins for the fee')); return; } money(-e.fee, '活动：' + e.title, 'Event: ' + (e.titleEn || e.title)); }
     let p = e.p || 0; const bonus = e.fest && m.gear.sweater ? 8 : 0; p += bonus;
     apply({ e: 20, h: e.h, p });
     state.attended[e.id] = true;
     const met = [];
-    if (e.friend) { bond(e.friend, 12); met.push(dogById(e.friend).name); }
-    if (e.invited) e.invited.forEach((id) => { bond(id, 10); met.push(dogById(id).name); });
+    if (e.friend) { bond(e.friend, 12); met.push(dn(dogById(e.friend))); }
+    if (e.invited) e.invited.forEach((id) => { bond(id, 10); met.push(dn(dogById(id))); });
     if (e.bond) {
       const r = rng(hash(e.id));
       const pool = DOGS.filter((x) => dogWhere(x, state.day) === e.loc);
-      for (let i = 0; i < e.bond && pool.length; i++) { const x = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (state.me.friends[x.id] === undefined) state.me.friends[x.id] = 10; else bond(x.id, 6); met.push(x.name); }
+      for (let i = 0; i < e.bond && pool.length; i++) { const x = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (state.me.friends[x.id] === undefined) state.me.friends[x.id] = 10; else bond(x.id, 6); met.push(dn(x)); }
     }
-    sheet(`<h2>${esc(e.title)}</h2><ul><li>幸福 +${p}${bonus ? '（圣诞毛衣加成 +8）' : ''}</li>${e.h ? `<li>健康 +${e.h}</li>` : ''}${met.length ? `<li>和 ${esc(met.join('、'))} 玩得很开心，好感上升</li>` : ''}</ul><button class="btn" data-act="close">好的</button>`);
+    sheet(`<h2>${esc(et(e))}</h2><ul><li>${T('幸福', 'Happiness')} +${p}${bonus ? T('（圣诞毛衣加成 +8）', ' (holiday sweater +8)') : ''}</li>${e.h ? `<li>${T('健康', 'Health')} +${e.h}</li>` : ''}${met.length ? `<li>${T(`和 ${esc(met.join('、'))} 玩得很开心，好感上升`, `Had fun with ${esc(met.join(', '))}. Friendship up.`)}</li>` : ''}</ul><button class="btn" data-act="close">${T('好的', 'OK')}</button>`);
     render();
   },
   newev() {
     const m = state.me;
     const fr = Object.keys(m.friends).map((id) => dogById(id)).filter(Boolean);
-    sheet(`<h2>办一个活动</h2><form class="form" id="evform">
-      <label>活动名称<input type="text" id="ev-title" maxlength="24" value="${esc(m.name)}的雨天茶话会" required></label>
-      <label>日期<input type="date" id="ev-date" value="${state.calSel}" min="${state.day}" required></label>
-      <label>地点<select id="ev-loc">${Object.entries(LOCS).map(([k, l]) => `<option value="${k}">${l.name}</option>`).join('')}</select></label>
-      <label>邀请朋友（最多 6 个）</label>
-      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(x.name)}</button>`).join('') : '<span class="muted" style="font-size:13px">还没有朋友可以邀请。</span>'}</div>
-      <div class="row"><button class="btn" type="submit">创建并报名</button><button class="btn ghost" type="button" data-act="close">取消</button></div></form>`);
+    sheet(`<h2>${T('办一个活动', 'Host an event')}</h2><form class="form" id="evform">
+      <label>${T('活动名称', 'Event name')}<input type="text" id="ev-title" maxlength="32" value="${esc(T(`${m.name}的雨天茶话会`, `${m.name}'s rainy-day tea`))}" required></label>
+      <label>${T('日期', 'Date')}<input type="date" id="ev-date" value="${state.calSel}" min="${state.day}" required></label>
+      <label>${T('地点', 'Place')}<select id="ev-loc">${Object.keys(LOCS).map((k) => `<option value="${k}">${ln(k)}</option>`).join('')}</select></label>
+      <label>${T('邀请朋友（最多 6 个）', 'Invite friends (up to 6)')}</label>
+      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(dn(x))}</button>`).join('') : `<span class="muted" style="font-size:13px">${T('还没有朋友可以邀请。', 'No friends to invite yet.')}</span>`}</div>
+      <div class="row"><button class="btn" type="submit">${T('创建并报名', 'Create and sign up')}</button><button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button></div></form>`);
     const box = $('#ev-friends');
-    box.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (!b) return; ev.stopPropagation(); const on = b.getAttribute('aria-pressed') === 'true'; if (!on && box.querySelectorAll('[aria-pressed="true"]').length >= 6) { toast('最多邀请 6 个朋友'); return; } b.setAttribute('aria-pressed', String(!on)); });
+    box.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (!b) return; ev.stopPropagation(); const on = b.getAttribute('aria-pressed') === 'true'; if (!on && box.querySelectorAll('[aria-pressed="true"]').length >= 6) { toast(T('最多邀请 6 个朋友', 'You can invite up to 6 friends')); return; } b.setAttribute('aria-pressed', String(!on)); });
     $('#evform').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const date = $('#ev-date').value; const title = $('#ev-title').value.trim();
-      if (!title) { toast('给活动起个名字吧'); return; }
-      if (!date || date < state.day) { toast('日期不能早于今天'); return; }
+      if (!title) { toast(T('给活动起个名字吧', 'Give the event a name')); return; }
+      if (!date || date < state.day) { toast(T('日期不能早于今天', 'The date cannot be in the past')); return; }
       const invited = [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => +b.dataset.id);
-      const c = { id: 'c' + (state.seq++), date, title, loc: $('#ev-loc').value, p: 10 + invited.length * 2, custom: true, invited, d: '自己办的活动' };
+      const c = { id: 'c' + (state.seq++), date, title, loc: $('#ev-loc').value, p: 10 + invited.length * 2, custom: true, invited, d: '自己办的活动', dEn: 'An event you are hosting' };
       state.custom.push(c); state.joined[c.id] = true; state.calSel = date; state.calMonth = date.slice(0, 7);
-      closeSheet(); toast(invited.length ? `已邀请 ${invited.length} 个朋友` : '活动创建好了'); render();
+      closeSheet(); toast(invited.length ? T(`已邀请 ${invited.length} 个朋友`, `Invited ${invited.length} friends`) : T('活动创建好了', 'Event created')); render();
     });
   },
   edit() { renderOnboard(true); },
-  reset() { sheet(`<h2>重新开始？</h2><p class="muted" style="margin:0">金币、朋友、物品和活动都会清空，回到 2026 年 11 月 27 日。</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">确定重来</button><button class="btn ghost" data-act="close">取消</button></div>`); },
-  doreset() { state = newGame(); closeSheet(); render(); toast('欢迎入职 Dogwood'); },
+  reset() { sheet(`<h2>${T('重新开始？', 'Start over?')}</h2><p class="muted" style="margin:0">${T('金币、朋友、物品和活动都会清空，回到 2026 年 11 月 27 日。', 'Coins, friends, items and events will be cleared, back to November 27, 2026.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">${T('确定重来', 'Start over')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`); },
+  doreset() { const lang = state.me.lang; state = newGame(); state.me.lang = lang; closeSheet(); render(); toast(T('欢迎入职 Dogwood', 'Welcome to Dogwood')); },
   close() { closeSheet(); },
   profile() { renderOnboard(state.me.profileDone); },
   sleep() {
     const m = state.me, notes = [];
     const before = { c: m.coins, h: m.health, p: m.happiness };
-    eventsOn(state.day).forEach((e) => { if (state.joined[e.id] && !state.attended[e.id]) { m.happiness = clamp(m.happiness - 4); notes.push(`错过了报名的「${e.title}」`); } });
-    if (!m.ate) { m.health = clamp(m.health - 8); m.happiness = clamp(m.happiness - 5); notes.push('今天没吃饭，肚子咕咕叫'); }
+    eventsOn(state.day).forEach((e) => { if (state.joined[e.id] && !state.attended[e.id]) { m.happiness = clamp(m.happiness - 4); notes.push(T(`错过了报名的「${e.title}」`, `Missed "${e.titleEn || e.title}"`)); } });
+    if (!m.ate) { m.health = clamp(m.health - 8); m.happiness = clamp(m.happiness - 5); notes.push(T('今天没吃饭，肚子咕咕叫', 'Skipped a meal today. Tummy is rumbling')); }
     m.health = clamp(m.health - 2); m.happiness = clamp(m.happiness - 3);
-    if (m.loc !== 'dogwood') { money(-35, '住宿：' + LOCS[m.loc].name); notes.push(`在${LOCS[m.loc].name}住了一晚`); }
+    if (m.loc !== 'dogwood') { money(-35, '住宿：' + LOCS[m.loc].name, 'Lodging: ' + LOCS[m.loc].nameEn); notes.push(T(`在${ln(m.loc)}住了一晚`, `Stayed the night in ${ln(m.loc)}`)); }
     state.day = addDays(state.day, 1);
     const dow = toDate(state.day).getDay();
-    if (dow === 1) { money(-90, '每周狗屋房租'); notes.push('交了这周的狗屋房租'); }
-    if (m.coins < 0) { m.happiness = clamp(m.happiness - 5); notes.push('欠钱了，有点焦虑'); }
+    if (dow === 1) { money(-90, '每周狗屋房租', 'Weekly rent'); notes.push(T('交了这周的狗屋房租', 'Paid this week’s rent')); }
+    if (m.coins < 0) { m.happiness = clamp(m.happiness - 5); notes.push(T('欠钱了，有点焦虑', 'In debt and a little anxious')); }
     const r = rng(hash('gift' + state.day));
     Object.keys(m.friends).forEach((id) => {
-      if (m.friends[id] >= 50 && r() < 0.08) { const keys = ['bone', 'kibble', 'ball', 'salmon', 'squirrel']; const k = keys[Math.floor(r() * keys.length)]; m.inv[k] = (m.inv[k] || 0) + 1; notes.push(`${dogById(id).name}送来了${ITEMS[k].n}`); }
+      if (m.friends[id] >= 50 && r() < 0.08) { const keys = ['bone', 'kibble', 'ball', 'salmon', 'squirrel']; const k = keys[Math.floor(r() * keys.length)]; m.inv[k] = (m.inv[k] || 0) + 1; notes.push(T(`${dogById(id).name}送来了${iname(k)}`, `${dn(dogById(id))} sent you a ${iname(k).toLowerCase()}`)); }
     });
-    if (m.health <= 0) { m.health = 50; money(-100, '紧急送医'); notes.push('身体撑不住，被送去了宠物医院'); }
+    if (m.health <= 0) { m.health = 50; money(-100, '紧急送医', 'Emergency vet visit'); notes.push(T('身体撑不住，被送去了宠物医院', 'Collapsed and was taken to the vet')); }
     m.energy = 100; m.ate = false; m.used = {};
     state.calSel = state.day; state.calMonth = state.day.slice(0, 7);
     state.hist.push({ day: state.day, c: m.coins, h: m.health, p: m.happiness }); if (state.hist.length > 60) state.hist.shift();
     const w = weather(state.day);
     const today = eventsOn(state.day).filter((e) => !e.weekly || state.joined[e.id]);
-    const delta = (a, b) => (b - a >= 0 ? '+' : '') + (b - a);
-    sheet(`<div class="row">${ava(m.breed, 56, 'me', true)}<div class="grow"><h2>早上好，${esc(m.name)}</h2><div class="muted" style="font-size:13px">${cnDate(state.day)} · ${w.i} ${w.n} ${w.t}°C</div></div></div>
-      <div class="fx"><span class="c">金币 ${delta(before.c, m.coins)}</span><span class="h">健康 ${delta(before.h, m.health)}</span><span class="p">幸福 ${delta(before.p, m.happiness)}</span><span class="e">体力回满</span></div>
-      <ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('') || '<li>平静的一夜</li>'}${w.k === 'rain' && !m.gear.raincoat ? '<li>今天下雨，出门记得穿雨衣</li>' : ''}${today.map((e) => `<li>今天有活动：${esc(e.title)}（${LOCS[e.loc].name}）</li>`).join('')}</ul>
-      <button class="btn" data-act="close">开始新的一天</button>`);
+    const delta = (a, b) => sg(b - a).replace(/^0$/, '+0');
+    sheet(`<div class="row">${ava(m.breed, 56, 'me', true)}<div class="grow"><h2>${T('早上好，', 'Good morning, ')}${esc(m.name)}</h2><div class="muted" style="font-size:13px;display:flex;align-items:center;gap:4px">${cnDate(state.day)} · <span style="width:14px;height:14px;display:inline-flex">${w.i}</span> ${w.n} ${w.t}°C</div></div></div>
+      <div class="fx"><span class="c">${T('金币', 'Coins')} ${delta(before.c, m.coins)}</span><span class="h">${T('健康', 'Health')} ${delta(before.h, m.health)}</span><span class="p">${T('幸福', 'Happiness')} ${delta(before.p, m.happiness)}</span><span class="e">${T('体力回满', 'Energy refilled')}</span></div>
+      <ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('') || `<li>${T('平静的一夜', 'A quiet night')}</li>`}${w.k === 'rain' && !m.gear.raincoat ? `<li>${T('今天下雨，出门记得穿雨衣', 'Rain today. Wear a raincoat outside')}</li>` : ''}${today.map((e) => `<li>${T('今天有活动：', 'Today: ')}${esc(et(e))}${T(`（${ln(e.loc)}）`, ` (${ln(e.loc)})`)}</li>`).join('')}</ul>
+      <button class="btn" data-act="close">${T('开始新的一天', 'Start the day')}</button>`);
     render();
   }
 };
@@ -1070,6 +1122,7 @@ document.addEventListener('keydown', (e) => {
 function start(data) {
   state = (data && data.state) || load();
   if (!state.me.friends) state.me.friends = {};
+  if (!state.me.lang) state.me.lang = 'zh';
   if (state.me.photo === undefined) state.me.photo = state.me.name === '夏雨荷' && state.me.breed === 'gsd' ? 'xia' : null;
   if (state.me.profileDone === undefined) { state.me.profileDone = false; if (state.me.name === '阿德') state.me.name = '夏雨荷'; }
   render();

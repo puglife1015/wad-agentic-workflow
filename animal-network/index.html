@@ -1121,7 +1121,7 @@ function renderOnboard(edit, draft) {
   const v = draft || { name: m.name, nameEn: m.nameEn || '', breed: m.breed, dept: m.dept, bio: m.bio || '', bday: (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12', photo: m.photo || null };
   let photo = v.photo;
   $('#layer').innerHTML = `<div class="onb" id="onb" role="dialog" aria-modal="true" aria-labelledby="onb-t"><div class="onb-in">
-    ${edit ? '' : heroHTML('Animal Network', T('欢迎入职 Dogwood', 'Welcome to Dogwood'), T('夏雨荷、贝拉和朋友们已经在西雅图等你了。', 'Shakira, Bella and friends are waiting for you in Seattle.'), true)}
+    ${edit ? '' : heroHTML('Animal Network', T('欢迎来到西雅图', 'Welcome to Seattle'), T('夏雨荷、贝拉和朋友们已经在西雅图等你了。', 'Shakira, Bella and friends are waiting for you in Seattle.'), true)}
     <div class="eyebrow">${edit ? T('我的资料', 'My profile') : T('新手必做', 'Required first step')}</div>
     <h1 id="onb-t">${edit ? 'Edit Animal Profile' : 'Create Animal Profile'}</h1>
     ${edit ? '' : `<p class="muted" style="margin:0">${T('欢迎入职 Dogwood！先介绍一下你自己，完成后奖励 100 金币。', 'Welcome aboard! Introduce yourself and earn 100 coins.')}</p>`}
@@ -1468,7 +1468,7 @@ const ACT = {
   },
   edit() { renderOnboard(true); },
   reset() { sheet(`<h2>${T('重新开始？', 'Start over?')}</h2><p class="muted" style="margin:0">${T('这台设备上的金币、物品和进度都会清空，从今天重新开始。服务器上的同事和好友关系不受影响。', 'Coins, items and progress on this device will be cleared and you start fresh today. Your coworkers and friendships on the server stay.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">${T('确定重来', 'Start over')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`); },
-  doreset() { const lang = state.me.lang; state = newGame(); state.me.lang = lang; closeSheet(); render(); toast(T('欢迎入职 Dogwood', 'Welcome to Dogwood')); },
+  doreset() { const lang = state.me.lang; state = newGame(); state.me.lang = lang; closeSheet(); render(); toast(T('欢迎来到西雅图', 'Welcome to Seattle')); },
   close() { closeSheet(); },
   profile() { renderOnboard(state.me.profileDone); },
   sleep() { catchUp(true); }

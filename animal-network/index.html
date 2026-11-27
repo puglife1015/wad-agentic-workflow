@@ -330,6 +330,14 @@ input[type="search"] { background: var(--seg-bg); }
 .toast { position: absolute; top: calc(var(--sb-h) + 8px); bottom: auto; left: 10px; right: 10px; transform: none; max-width: none; background: var(--bar); color: var(--fg); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); border: .5px solid var(--bar-line); border-radius: 20px; padding: 13px 16px; text-align: left; font-weight: 600; font-size: 15px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); z-index: 90; animation: drop .32s cubic-bezier(.2, .9, .3, 1.2); display: flex; align-items: center; gap: 10px; }
 .toast::before { content: ""; width: 22px; height: 22px; border-radius: 6px; flex: 0 0 auto; background: url("img/icon-180.png") center / cover, var(--tan); }
 .toast[hidden] { display: none; }
+.bell { position: relative; flex: 0 0 auto; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--seg-bg); color: var(--fg); display: grid; place-items: center; padding: 0; }
+.bell b { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.bell .live, .live-dot { position: absolute; bottom: 1px; right: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--health); box-shadow: 0 0 0 2px var(--surface); }
+.live-dot { position: static; flex: 0 0 auto; box-shadow: none; }
+.faces { display: inline-flex; margin-right: 4px; }
+.faces .ava { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface); }
+.faces .ava:first-child { margin-left: 0; }
+ul.feed { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .toast { pointer-events: none; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -364,6 +372,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 
 /* ---------- utilities ---------- */
 const START = '2026-11-27';
+const today = () => fmt(new Date());
 const SAVE_KEY = 'animal-network-save-v1';
 const $ = (s) => document.querySelector(s);
 const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
@@ -452,6 +461,7 @@ function dogSVG(key, seed) {
 }
 function photoOf(seed) {
   if (seed === 'me') { const ph = state && state.me.photo; return ph ? (PHOTOS[ph] || ph) : null; }
+  if (String(seed).startsWith('p:')) { const r = dogById(seed); return r ? r.photoUrl : null; }
   const d = typeof DOGS !== 'undefined' && DOGS.find((x) => x.id === seed);
   return d && d.photo ? PHOTOS[d.photo] : null;
 }
@@ -604,10 +614,12 @@ function genDogs() {
   }
   return dogs;
 }
-const DOGS = genDogs();
-const dogById = (id) => DOGS.find((d) => d.id === +id);
+const ALL_DOGS = genDogs();
+let DOGS = ALL_DOGS;
+function shadowNPCs() { const rp = realPlayers(); DOGS = ALL_DOGS.filter((d) => !(d.owner && rp.some((r) => r.name === d.name || r.nameEn === d.nameEn))); }
+const dogById = (id) => (String(id).startsWith('p:') ? realPlayers().find((d) => d.id === String(id)) : DOGS.find((d) => d.id === +id));
 const AWAY = Object.keys(LOCS).filter((k) => k !== 'dogwood');
-function dogWhere(dog, day) { const r = rng(hash(dog.id + '@' + day)); return r() < 0.84 ? 'dogwood' : AWAY[Math.floor(r() * AWAY.length)]; }
+function dogWhere(dog, day) { if (dog.real) return dog.active ? dog.loc : 'dogwood'; const r = rng(hash(dog.id + '@' + day)); return r() < 0.84 ? 'dogwood' : AWAY[Math.floor(r() * AWAY.length)]; }
 
 /* ---------- weather ---------- */
 const WXN = { snow: ['小雪', 'Light snow'], rain: ['小雨', 'Light rain'], shower: ['阵雨', 'Showers'], cloud: ['阴天', 'Overcast'], partly: ['多云', 'Partly cloudy'], sun: ['晴', 'Sunny'] };
@@ -639,7 +651,7 @@ const FIXED = [
 function eventsOn(day) {
   const out = [];
   const dow = toDate(day).getDay();
-  if (day === START) out.push({ id: 'onboard', date: day, title: '建立 Profile（新手必做）', titleEn: 'Create your profile (required)', loc: 'dogwood', task: true, d: '介绍你自己，奖励 100 金币', dEn: 'Introduce yourself and earn 100 coins' });
+  if (day === (state.joinDay || START)) out.push({ id: 'onboard', date: day, title: '建立 Profile（新手必做）', titleEn: 'Create your profile (required)', loc: 'dogwood', task: true, d: '介绍你自己，奖励 100 金币', dEn: 'Introduce yourself and earn 100 coins' });
   if (dow === 5) out.push({ id: 'tea-' + day, date: day, title: 'Dogwood 周五下午茶', titleEn: 'Dogwood Friday tea', loc: 'dogwood', p: 8, bond: 2, d: '公司茶水间，各部门同事都来', dEn: 'In the office kitchen, every team drops by', weekly: true });
   if (dow === 6) out.push({ id: 'gl-' + day, date: day, title: '绿湖狗狗聚会', titleEn: 'Green Lake dog meetup', loc: 'dogwood', p: 12, h: 3, bond: 3, d: '每周六上午 10 点，湖边草坪', dEn: 'Saturdays at 10 am on the lakeside lawn', weekly: true });
   if (dow === 3) out.push({ id: 'pk-' + day, date: day, title: '派克市场领养日志愿', titleEn: 'Pike Place adoption day', loc: 'dogwood', p: 10, bond: 1, d: '陪等待领养的小狗玩一下午', dEn: 'Spend the afternoon with pups waiting for homes', weekly: true });
@@ -647,6 +659,7 @@ function eventsOn(day) {
   const md = day.slice(5);
   DOGS.forEach((dg) => { if (dg.bday === md && (state.me.friends[dg.id] || 0) > 0) out.push({ id: 'bd' + dg.id + '-' + day, date: day, title: dg.name + '的生日派对', titleEn: (dg.nameEn || dg.name) + "'s birthday party", loc: 'dogwood', p: 10, friend: dg.id, d: '送个礼物会更开心', dEn: 'A gift will make it even better', bday: true }); });
   state.custom.forEach((c) => { if (c.date === day) out.push(c); });
+  if (NET.data) NET.data.events.forEach((e) => { if (e.date === day) out.push(srvEvent(e)); });
   return out;
 }
 const et = (e) => tx(e, 'title');
@@ -655,12 +668,13 @@ const ed = (e) => tx(e, 'd');
 /* ---------- state ---------- */
 const defaultLang = () => { try { return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; } catch (e) { return 'zh'; } };
 function newGame() {
+  const d0 = today();
   return {
-    v: 1, day: START, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: START.slice(0, 7), calSel: START,
+    v: 1, day: d0, joinDay: d0, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: d0.slice(0, 7), calSel: d0,
     me: { name: '夏雨荷', nameEn: 'Shakira', lang: defaultLang(), breed: 'gsd', photo: 'xia', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
-    custom: [], joined: {}, attended: {}, seq: 1,
-    ledger: [{ day: START, desc: ['入职 Dogwood 的安家费', 'Dogwood signing bonus'], amt: 300 }],
-    hist: [{ day: START, c: 300, h: 80, p: 75 }]
+    custom: [], joined: {}, attended: {}, seq: 1, auth: null,
+    ledger: [{ day: d0, desc: ['入职 Dogwood 的安家费', 'Dogwood signing bonus'], amt: 300 }],
+    hist: [{ day: d0, c: 300, h: 80, p: 75 }]
   };
 }
 let state;
@@ -670,7 +684,7 @@ function load() {
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) return s; } } catch (e) { /* storage unavailable */ }
   return newGame();
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
+function save() { state.savedAt = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } pushSoon(); }
 
 function money(amt, zh, en) {
   state.me.coins += amt;
@@ -694,6 +708,104 @@ function fxLine(o) {
   return `<div class="fx">${s.join('')}</div>`;
 }
 
+/* ---------- server ---------- */
+// The game runs alone on the device, and joins coworkers when it can reach the Animal Network server
+// (the same site that served it, or the address baked into the iOS build as window.AN_API_BASE).
+const NET = { base: null, online: false, inviteRequired: false, data: null, sig: '', timer: null, pushT: null, busy: false };
+class ApiError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
+async function api(method, path, body) {
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const res = await fetch(NET.base + path, { method, signal: ctl.signal, headers: { 'Content-Type': 'application/json', ...(state.auth ? { Authorization: 'Bearer ' + state.auth.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, j.error, j.message);
+    return j;
+  } finally { clearTimeout(to); }
+}
+async function probe() {
+  const base = typeof window.AN_API_BASE === 'string' ? window.AN_API_BASE.replace(/\/?$/, '/') : '';
+  if (!base && !/^https?:$/.test(location.protocol)) return;
+  NET.base = base;
+  try {
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
+    const res = await fetch(base + 'api/health', { cache: 'no-store', signal: ctl.signal }); clearTimeout(to);
+    const j = res.ok ? await res.json() : null;
+    if (j && j.ok) { NET.online = true; NET.inviteRequired = !!j.inviteRequired; }
+  } catch (e) { NET.online = false; }
+}
+const realPlayers = () => (NET.data ? NET.data.players.filter((p) => p.id !== NET.data.me).map((p) => ({
+  id: 'p:' + p.id, pid: p.id, real: true, name: p.name, nameEn: p.nameEn, breed: p.breed, dept: p.dept, bio: p.bio, bday: p.bday,
+  photoUrl: p.photo ? NET.base + p.photo : null, loc: p.loc, active: p.active
+})) : []);
+function fl(d) {
+  if (!d.real) return state.me.friends[d.id];
+  const f = NET.data && NET.data.friends.find((x) => x.id === d.pid); return f ? f.level : undefined;
+}
+function relation(d) {
+  if (fl(d) !== undefined) return 'friend';
+  if (!d.real || !NET.data) return 'none';
+  if (NET.data.outgoing.includes(d.pid)) return 'out';
+  if (NET.data.incoming.some((r) => r.id === d.pid)) return 'in';
+  return 'none';
+}
+function srvEvent(e) {
+  const mine = NET.data.me;
+  return { id: e.id, date: e.date, title: e.title, loc: e.loc, p: 12, h: 2, server: true, host: e.host, going: e.going, attendedBy: e.attended,
+    d: '', dEn: '', joinedSrv: e.going.includes(mine), attendedSrv: e.attended.includes(mine) };
+}
+const pname = (pid) => { if (NET.data && pid === NET.data.me) return myName(); const d = dogById('p:' + pid); return d ? dn(d) : T('一位同事', 'a coworker'); };
+const inboxCount = () => (NET.data ? NET.data.incoming.length + NET.data.gifts.length : 0);
+async function photoForUpload(ph) {
+  if (!ph) return null;
+  if (ph.startsWith('data:')) return ph;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#0F0D0B'; x.fillRect(0, 0, 256, 256); const sd = Math.min(img.width, img.height); x.drawImage(img, (img.width - sd) / 2, (img.height - sd) / 2, sd, sd, 0, 0, 256, 256); resolve(c.toDataURL('image/jpeg', .85)); };
+    img.onerror = () => resolve(null);
+    img.src = PHOTOS[ph] || ph;
+  });
+}
+async function profilePayload() {
+  const m = state.me;
+  return { name: m.name, nameEn: m.nameEn, breed: m.breed, dept: m.dept, bio: m.bio, bday: m.bday, lang: m.lang, photo: await photoForUpload(m.photo) };
+}
+async function joinServer(inviteCode) {
+  const body = await profilePayload(); body.inviteCode = inviteCode || '';
+  const j = await api('POST', 'api/join', body);
+  state.auth = { token: j.token, id: j.id }; save();
+  await sync(true);
+}
+async function sync(force) {
+  if (!NET.online || !state.auth || NET.busy) return;
+  NET.busy = true;
+  try {
+    const d = await api('GET', 'api/sync?day=' + state.day);
+    const { serverTime, ...rest } = d; const sig = JSON.stringify(rest);
+    NET.data = d; shadowNPCs();
+    if (force || sig !== NET.sig) { NET.sig = sig; softRender(); }
+  } catch (e) {
+    if (e.status === 401) { state.auth = null; NET.data = null; save(); softRender(); }
+  } finally { NET.busy = false; }
+}
+function softRender() {
+  const a = document.activeElement;
+  if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { renderTop(); return; }
+  const y = $('#main').scrollTop; render(); $('#main').scrollTop = y;
+}
+function pushSoon() {
+  if (!NET.online || !state.auth) return;
+  clearTimeout(NET.pushT);
+  NET.pushT = setTimeout(() => {
+    const { auth, ...game } = state;
+    api('PUT', 'api/me/state', { day: state.day, loc: state.me.loc, health: state.me.health, happiness: state.me.happiness, state: game }).catch(() => {});
+  }, 1200);
+}
+async function act(promise, okMsg) {
+  try { const r = await promise; if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await sync(true); return r; }
+  catch (e) { toast(e.status ? (e.message || e.code) : T('连不上服务器，稍后再试', 'Cannot reach the server. Try again soon.')); return null; }
+}
+function startSync() { clearInterval(NET.timer); NET.timer = setInterval(() => { if (!document.hidden) { catchUp(); sync(); } }, 12000); }
+
 /* ---------- toast & sheet ---------- */
 let toastTimer;
 function toast(msg) {
@@ -712,7 +824,7 @@ function renderTop() {
   $('#top').innerHTML = `<div class="top-row">
       <div class="brand"><button class="ava-btn" data-act="tab" data-v="stats" aria-label="${T('我的资料', 'My profile')}">${ava(m.breed, 36, 'me', true)}</button><div style="min-width:0"><h1>${esc(myName())}</h1><div class="date">${cnDate(state.day)} · ${w.i} ${w.t}° · ${T('在', 'in ')}${ln(m.loc)}</div></div></div>
       <span class="chip coin${m.coins < 0 ? ' neg' : ''}">${COIN}${m.coins}</span>
-      <button class="sleep-btn" data-act="sleep">${T('睡觉', 'Sleep')} ›</button>
+      <button class="bell" data-act="inbox" aria-label="${T('消息', 'Inbox')}${inboxCount() ? ' ' + inboxCount() : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>${inboxCount() ? `<b>${inboxCount()}</b>` : ''}${NET.online && state.auth ? '<i class="live" title="online"></i>' : ''}</button>
     </div>
     <div class="meters">${meter(T('健康', 'Health'), m.health, 'var(--health)')}${meter(T('幸福', 'Happiness'), m.happiness, 'var(--happy)')}${meter(T('体力', 'Energy'), m.energy, 'var(--energy)')}</div>`;
 }
@@ -752,9 +864,9 @@ function renderMap() {
   const mx = PX(meL.lon), my = PY(meL.lat) - 36, mph = photoOf('me');
   const meMark = mph ? `<defs><clipPath id="meclip"><circle cx="${mx}" cy="${my}" r="20"/></clipPath></defs><circle cx="${mx}" cy="${my}" r="22" fill="var(--surface)" stroke="var(--tan)" stroke-width="3"/><image href="${mph}" x="${mx - 20}" y="${my - 20}" width="40" height="40" clip-path="url(#meclip)" preserveAspectRatio="xMidYMid slice"/>` : `<svg x="${mx - 22}" y="${my - 22}" width="44" height="44" viewBox="0 0 100 100">${dogSVG(m.breed, 'me').replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</svg>`;
   const peaks = PEAKS.map(([lo, la]) => { const x = PX(lo), y = PY(la); return `<path d="M${x - 7} ${y + 5} L${x} ${y - 7} L${x + 7} ${y + 5} Z" fill="#1C2418" opacity=".55"/><path d="M${x - 2.5} ${y - 2.5} L${x} ${y - 7} L${x + 2.5} ${y - 2.5} Z" fill="#F2EFEA"/>`; }).join('');
-  const here = DOGS.filter((d) => dogWhere(d, state.day) === sel);
-  const friendsHere = here.filter((d) => m.friends[d.id]);
-  const showDogs = friendsHere.concat(here.filter((d) => !m.friends[d.id])).slice(0, 14);
+  const here = realPlayers().filter((d) => d.active && d.loc === sel).concat(DOGS.filter((d) => dogWhere(d, state.day) === sel));
+  const friendsHere = here.filter((d) => fl(d) !== undefined);
+  const showDogs = here.filter((d) => d.real).concat(friendsHere.filter((d) => !d.real), here.filter((d) => !d.real && fl(d) === undefined)).slice(0, 16);
   const isHere = m.loc === sel;
   const acts = L.acts.map((a) => {
     const used = a.once && m.used[sel + a.id];
@@ -798,7 +910,7 @@ function renderMap() {
     </div>
     <div class="card">
       <div class="section-title"><h2>${T(`此刻在${ln(sel)}的狗狗`, `Dogs in ${ln(sel)} now`)}</h2><small>${T(`${here.length} 只`, `${here.length}`)}${friendsHere.length ? T(` · ${friendsHere.length} 个朋友`, ` · ${friendsHere.length} friends`) : ''}</small></div>
-      ${showDogs.length ? `<div class="dog-row">${showDogs.map((d) => `<button class="dog-mini" data-act="dog" data-v="${d.id}">${ava(d.breed, 48, d.id)}<span>${m.friends[d.id] ? '♥ ' : ''}${esc(dn(d))}</span></button>`).join('')}</div>` : `<div class="empty">${T('今天这里没有别的狗狗。', 'No other dogs here today.')}</div>`}
+      ${showDogs.length ? `<div class="dog-row">${showDogs.map((d) => `<button class="dog-mini" data-act="dog" data-v="${d.id}">${ava(d.breed, 48, d.id)}<span>${fl(d) !== undefined ? '♥ ' : ''}${d.real ? '● ' : ''}${esc(dn(d))}</span></button>`).join('')}</div>` : `<div class="empty">${T('今天这里没有别的狗狗。', 'No other dogs here today.')}</div>`}
     </div>`;
 }
 
@@ -809,23 +921,40 @@ function hearts(v) { const n = Math.round((v || 0) / 20); return `<span class="h
 function renderFriends() {
   const m = state.me;
   const q = state.q.trim().toLowerCase();
-  let list = DOGS.filter((d) => state.fview === 'all' || m.friends[d.id]);
+  const reals = realPlayers();
+  if (state.fview === 'real' && !NET.data) state.fview = 'mine';
+  let list = state.fview === 'real' ? reals : state.fview === 'all' ? DOGS : reals.filter((d) => fl(d) !== undefined).concat(DOGS.filter((d) => m.friends[d.id] !== undefined));
   if (q) list = list.filter((d) => [d.name, d.nameEn, d.owner, d.ownerEn, BREEDS[d.breed].name, BREED_EN[d.breed], d.home, DIST_EN[d.home], d.dept, DEPT_EN[d.dept]].join(' ').toLowerCase().includes(q));
-  list.sort((a, b) => (m.friends[b.id] || -1) - (m.friends[a.id] || -1) || a.id - b.id);
-  const nf = Object.keys(m.friends).length;
+  if (state.fview !== 'real') list.sort((a, b) => (b.real ? 1 : 0) - (a.real ? 1 : 0) || (fl(b) ?? -1) - (fl(a) ?? -1));
+  const nf = reals.filter((d) => fl(d) !== undefined).length + Object.keys(m.friends).length;
+  const online = !!NET.data;
+  const heroText = online ? T(`已有 ${reals.length + 1} 位同事加入 Animal Network，你认识了 ${nf} 位。`, `${reals.length + 1} coworkers have joined Animal Network. You know ${nf}.`) : T(`公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`, `${DOGS.length + 1} coworkers at the company. You know ${nf} so far.`);
   $('#main').innerHTML = `
-    ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('朋友', 'Friends'), T(`公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`, `${DOGS.length + 1} coworkers at the company. You know ${nf} so far.`))}
-    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">${T('我的朋友', 'My friends')} ${nf}</button><button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">${T('全部同事', 'All coworkers')} ${DOGS.length}</button></div>
+    ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('朋友', 'Friends'), heroText)}
+    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">${T('我的朋友', 'Friends')} ${nf}</button>${online ? `<button aria-pressed="${state.fview === 'real'}" data-act="fview" data-v="real">${T('同事', 'Coworkers')} ${reals.length}</button>` : ''}<button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">${online ? T('小镇居民', 'Town dogs') : T('全部同事', 'All coworkers')} ${DOGS.length}</button></div>
     <input id="fq" type="search" placeholder="${T('搜名字、品种、部门或街区，比如 柯基 / 设计部', 'Search name, breed, team or neighborhood, e.g. Corgi / Design')}" value="${esc(state.q)}" aria-label="${T('搜索狗狗', 'Search dogs')}">
-    <div class="list">${list.length ? list.map((d) => {
-      const f = m.friends[d.id];
-      const where = dogWhere(d, state.day);
-      return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="${T('查看', 'View ')}${esc(dn(d))}">${ava(d.breed, 52, d.id)}</button>
-        <div class="grow"><div class="name">${esc(dn(d))}${d.owner ? ` <span class="tag gold">${T('玩家', 'Player')} ${esc(owner(d))}</span>` : ''} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${bn(d.breed)} · ${dept(d.dept)} · ${T('住', '')}${dist(d.home)}${where !== 'dogwood' ? T(` · 今天在${ln(where)}`, ` · in ${ln(where)} today`) : ''}</div></div>
-        <div class="btns">${f !== undefined ? `<button class="btn sm ghost" data-act="play" data-v="${d.id}">${T('一起玩', 'Play')}</button><button class="btn sm pink" data-act="gift" data-v="${d.id}">${T('送礼', 'Gift')}</button>` : `<button class="btn sm" data-act="add" data-v="${d.id}">${T('加好友', 'Add friend')}</button>`}</div></div>`;
-    }).join('') : `<div class="empty">${state.fview === 'mine' && !q ? T('还没有朋友，去「全部同事」里认识一下吧。', 'No friends yet. Meet some in All coworkers.') : T('没找到这只狗狗。', 'No dog matches that search.')}</div>`}</div>`;
+    <div class="list">${list.length ? list.map(dogRow).join('') : `<div class="empty">${state.fview === 'real' ? T('还没有别的同事加入。把这个 App 发给他们吧。', 'No other coworkers yet. Send them the app.') : state.fview === 'mine' && !q ? T('还没有朋友，去「同事」或「小镇居民」里认识一下吧。', 'No friends yet. Meet some coworkers or town dogs.') : T('没找到这只狗狗。', 'No dog matches that search.')}</div>`}</div>`;
   const fq = $('#fq');
   fq.addEventListener('input', () => { state.q = fq.value; const pos = fq.selectionStart; renderFriends(); largeTitle(); const n = $('#fq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} });
+}
+function relButtons(d, big) {
+  const sm = big ? '' : ' sm';
+  const rel = relation(d);
+  if (rel === 'friend') return `<button class="btn${sm} ghost" data-act="play" data-v="${d.id}">${T('一起玩', 'Play')}</button><button class="btn${sm} pink" data-act="gift" data-v="${d.id}">${T('送礼', 'Gift')}</button>`;
+  if (rel === 'out') return `<button class="btn${sm} ghost" disabled>${T('已申请', 'Requested')}</button>`;
+  if (rel === 'in') return `<button class="btn${sm}" data-act="acceptReq" data-v="${d.pid}">${T('接受好友', 'Accept')}</button>`;
+  return `<button class="btn${sm}" data-act="add" data-v="${d.id}">${T('加好友', 'Add friend')}</button>`;
+}
+function dogRow(d) {
+  const f = fl(d);
+  const where = dogWhere(d, state.day);
+  const tag = d.real ? ` <span class="tag gold">${T('同事', 'Coworker')}</span>` : d.owner ? ` <span class="tag gold">${T('玩家', 'Player')} ${esc(owner(d))}</span>` : '';
+  const sub = d.real
+    ? `${bn(d.breed)}${d.dept ? ' · ' + dept(d.dept) : ''} · ${d.active ? T(`今天在${ln(d.loc)}`, `in ${ln(d.loc)} today`) : T('今天还没上线', 'not on yet today')}`
+    : `${bn(d.breed)} · ${dept(d.dept)} · ${T('住', '')}${dist(d.home)}${where !== 'dogwood' ? T(` · 今天在${ln(where)}`, ` · in ${ln(where)} today`) : ''}`;
+  return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="${T('查看', 'View ')}${esc(dn(d))}">${ava(d.breed, 52, d.id)}</button>
+    <div class="grow"><div class="name">${esc(dn(d))}${tag} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${sub}</div></div>
+    <div class="btns">${relButtons(d)}</div></div>`;
 }
 
 /* ---------- items tab ---------- */
@@ -885,18 +1014,24 @@ function upcoming() { const out = []; for (let i = 1; i <= 14; i++) out.push(...
 function evCard(e) {
   const d = toDate(e.date);
   const isToday = e.date === state.day, past = e.date < state.day;
-  const joined = state.joined[e.id], done = state.attended[e.id];
+  const joined = e.server ? e.joinedSrv : state.joined[e.id], done = e.server ? e.attendedSrv || state.attended[e.id] : state.attended[e.id];
   const fx = e.sale ? '' : e.task ? fxLine({ c: 100 }) : fxLine({ fee: e.fee, h: e.h, p: e.p, e: 20 });
   let btns = '';
   if (e.task) btns = state.me.profileDone ? `<span class="tag">${T('已完成 · +100 金币', 'Done · +100 coins')}</span>` : `<button class="btn sm" data-act="profile">${T('去建立', 'Create')}</button>`;
   else if (e.sale) btns = isToday ? `<button class="btn sm" data-act="tab" data-v="items">${T('去逛商店', 'Go shopping')}</button>` : '';
   else if (done) btns = `<span class="tag">${T('参加过了', 'Attended')}</span>`;
   else if (isToday) btns = state.me.loc === e.loc ? `<button class="btn sm" data-act="attend" data-v="${e.id}">${T('现在参加', 'Join now')}</button>` : `<button class="btn sm ghost" data-act="go" data-v="${e.loc}">${T(`先去${ln(e.loc)}`, `Go to ${ln(e.loc)} first`)}</button>`;
-  else if (!past) btns = `<button class="btn sm ${joined ? 'ghost' : ''}" data-act="rsvp" data-v="${e.id}" data-d="${e.date}">${joined ? T('取消报名', 'Cancel') : T('报名', 'Sign up')}</button>`;
-  const who = e.invited ? e.invited.map((id) => dogById(id)).filter(Boolean).map(dn).join(T('、', ', ')) : '';
+  else if (!past && !(e.server && e.host === (NET.data && NET.data.me))) btns = `<button class="btn sm ${joined ? 'ghost' : ''}" data-act="rsvp" data-v="${e.id}" data-d="${e.date}">${joined ? T('取消报名', 'Cancel') : T('报名', 'Sign up')}</button>`;
+  let who = e.invited ? e.invited.map((id) => dogById(id)).filter(Boolean).map(dn).join(T('、', ', ')) : '';
+  let meta = '';
+  if (e.server) {
+    meta = T(`${pname(e.host)} 发起 · ${e.going.length} 人报名`, `Hosted by ${pname(e.host)} · ${e.going.length} going`);
+    const faces = e.going.slice(0, 6).map((pid) => pid === NET.data.me ? ava(state.me.breed, 22, 'me') : (dogById('p:' + pid) ? ava(dogById('p:' + pid).breed, 22, 'p:' + pid) : '')).join('');
+    if (faces) btns = `<span class="faces">${faces}</span>` + btns;
+  }
   return `<div class="ev"><div class="when"><b>${d.getDate()}</b><small>${EN() ? MON_EN[d.getMonth()] : (d.getMonth() + 1) + '月'} ${wk(d.getDay())}</small></div>
-    <div class="grow"><div class="t">${esc(et(e))} ${joined && !done ? `<span class="tag">${T('已报名', 'Signed up')}</span>` : ''}${e.custom ? ` <span class="tag pink">${T('我办的', 'Hosted by me')}</span>` : ''}</div>
-    <div class="d">${ln(e.loc)}${ed(e) ? ' · ' + esc(ed(e)) : ''}${who ? T(' · 邀请了 ', ' · Invited ') + esc(who) : ''}</div>${fx}<div class="btns">${btns}</div></div></div>`;
+    <div class="grow"><div class="t">${esc(et(e))} ${joined && !done ? `<span class="tag">${T('已报名', 'Signed up')}</span>` : ''}${e.custom || (e.server && NET.data && e.host === NET.data.me) ? ` <span class="tag pink">${T('我办的', 'Hosted by me')}</span>` : e.server ? ` <span class="tag gold">${T('同事办的', 'By a coworker')}</span>` : ''}</div>
+    <div class="d">${ln(e.loc)}${ed(e) ? ' · ' + esc(ed(e)) : ''}${meta ? ' · ' + esc(meta) : ''}${who ? T(' · 邀请了 ', ' · Invited ') + esc(who) : ''}</div>${fx}<div class="btns">${btns}</div></div></div>`;
 }
 function findEvent(id, date) { return eventsOn(date || state.day).find((e) => e.id === id); }
 
@@ -911,15 +1046,21 @@ function spark(key, color) {
   const last = P[P.length - 1];
   return `<svg viewBox="0 0 100 36" preserveAspectRatio="none"><line x1="0" y1="33" x2="100" y2="33" stroke="var(--line)"/><polygon points="2,33 ${line} 98,33" fill="${color}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/></svg>`;
 }
+function netCard() {
+  if (NET.data) return `<div class="act" style="background:var(--surface)"><span class="live-dot"></span><div class="grow"><div class="t">${T('已连接 Animal Network', 'Connected to Animal Network')}</div><div class="d">${T(`${NET.data.players.length} 位同事在玩 · 进度自动保存到服务器`, `${NET.data.players.length} coworkers playing · progress saved to the server`)}</div></div></div>`;
+  if (NET.online && !state.auth) return `<div class="act" style="background:var(--surface)"><div class="grow"><div class="t">${T('还没加入同事们', 'Not joined yet')}</div><div class="d">${T('服务器已连上，加入后就能和同事一起玩。', 'The server is reachable. Join to play with coworkers.')}</div></div><button class="btn sm" data-act="rejoin">${T('加入', 'Join')}</button></div>`;
+  return `<div class="act" style="background:var(--surface)"><div class="grow"><div class="t">${T('单机模式', 'Playing solo')}</div><div class="d">${T('没有连上 Animal Network 服务器，现在只有你一个真人玩家。', 'Not connected to an Animal Network server, so you are the only real player here.')}</div></div></div>`;
+}
 function renderStats() {
   const m = state.me;
   const week = state.ledger.filter((l) => (toDate(state.day) - toDate(l.day)) / 864e5 < 7);
   const inc = week.filter((l) => l.amt > 0).reduce((a, b) => a + b.amt, 0);
   const out = week.filter((l) => l.amt < 0).reduce((a, b) => a + b.amt, 0);
-  const days = Math.round((toDate(state.day) - toDate(START)) / 864e5) + 1;
+  const days = Math.round((toDate(state.day) - toDate(state.joinDay || START)) / 864e5) + 1;
   const mood = m.happiness >= 80 ? T('超级开心', 'Over the moon') : m.happiness >= 55 ? T('心情不错', 'In a good mood') : m.happiness >= 30 ? T('有点闷闷不乐', 'A bit down') : T('很难过，需要朋友', 'Sad and needs friends');
   $('#main').innerHTML = `
     <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(myName())}</h2><div class="muted" style="font-size:13px">${bn(m.breed)} · Dogwood ${esc(dept(m.dept || '工程部'))} · ${T(`入职第 ${days} 天`, `Day ${days} at work`)}</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">${T('编辑', 'Edit')}</button></div>
+    ${netCard()}
     <div class="section-title"><h2>${T('指数', 'Stats')}</h2><small>${T('最近 14 天', 'Last 14 days')}</small></div>
     <div class="stat-grid">
       <div class="stat"><span class="k">${T('财务', 'MONEY')}</span><span class="v" style="color:${m.coins < 0 ? 'var(--danger)' : 'var(--gold)'}">${m.coins}</span>${spark('c', 'var(--gold)')}<span class="s">${T('金币', 'coins')}</span></div>
@@ -988,6 +1129,7 @@ function renderOnboard(edit, draft) {
       <label>${T('Dogwood 部门', 'Team at Dogwood')}<select id="onb-dept">${DEPTS.map((x) => `<option value="${x}" ${x === v.dept ? 'selected' : ''}>${dept(x)}</option>`).join('')}</select></label>
       <label>${T('生日', 'Birthday')}<input type="date" id="onb-bday" value="${v.bday}"></label>
       <label>${T('一句话介绍', 'One-line bio')}<input type="text" id="onb-bio" maxlength="60" value="${esc(v.bio)}" placeholder="${T('例如：工程部最会接飞盘的德牧', 'e.g. The best frisbee catcher in Engineering')}"></label>
+      ${NET.online && NET.inviteRequired && !state.auth ? `<label>${T('公司邀请码', 'Company invite code')}<input type="text" id="onb-invite" autocomplete="off" autocapitalize="off" placeholder="${T('问一下发起游戏的同事', 'Ask whoever set up the game')}"></label>` : ''}
       <button class="btn" type="submit" style="padding:13px">${edit ? T('保存', 'Save') : T('创建 Profile · 领 100 金币', 'Create profile · get 100 coins')}</button>
       ${edit ? `<button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button>` : ''}
     </form></div></div>`;
@@ -1011,14 +1153,23 @@ function renderOnboard(edit, draft) {
     const bd = $('#onb-bday').value; if (bd) m.bday = bd.slice(5);
     m.bio = $('#onb-bio').value.trim();
     const first = !m.profileDone;
-    m.profileDone = true;
-    if (first) {
-      money(100, '新手任务：建立 Profile', 'First task: create your profile');
-      const last = state.hist[state.hist.length - 1]; if (last && last.day === state.day) last.c = m.coins;
-    }
-    $('#layer').innerHTML = '';
-    render();
-    toast(first ? T('Profile 建好了！+100 金币', 'Profile created! +100 coins') : T('保存好了', 'Saved'));
+    const finish = () => {
+      if (first) {
+        m.profileDone = true;
+        money(100, '新手任务：建立 Profile', 'First task: create your profile');
+        const last = state.hist[state.hist.length - 1]; if (last && last.day === state.day) last.c = m.coins;
+      }
+      $('#layer').innerHTML = '';
+      render();
+      toast(first ? T('Profile 建好了！+100 金币', 'Profile created! +100 coins') : T('保存好了', 'Saved'));
+    };
+    if (!NET.online) return finish();
+    const btn = $('#onbform button[type=submit]'); btn.disabled = true;
+    const job = state.auth ? profilePayload().then((b) => api('PUT', 'api/me', b)) : joinServer(($('#onb-invite') || {}).value);
+    job.then(() => { finish(); sync(true); }).catch((err) => {
+      btn.disabled = false;
+      toast(err.code === 'bad_invite' ? T('邀请码不对', 'That invite code is not right') : err.status ? (err.message || err.code) : T('连不上服务器，稍后再试', 'Cannot reach the server. Try again soon.'));
+    });
   });
 }
 
@@ -1058,7 +1209,51 @@ function render() {
 }
 
 /* ---------- actions ---------- */
-function needEnergy(n) { if (n > 0 && state.me.energy < n) { toast(T('体力不够了，回家睡一觉吧', 'Not enough energy. Time to sleep.')); return false; } return true; }
+function pushNow() {
+  if (!NET.online || !state.auth) return Promise.resolve();
+  clearTimeout(NET.pushT);
+  const { auth, ...game } = state;
+  return api('PUT', 'api/me/state', { day: state.day, loc: state.me.loc, health: state.me.health, happiness: state.me.happiness, state: game }).catch(() => {});
+}
+// Closes out state.day (meals, rent, missed sign-ups) and moves to the next day.
+function endOfDay(notes) {
+  const m = state.me;
+  eventsOn(state.day).forEach((e) => { const joined = e.server ? e.joinedSrv : state.joined[e.id]; const went = state.attended[e.id] || e.attendedSrv; if (joined && !went) { m.happiness = clamp(m.happiness - 4); notes.push(T(`错过了报名的「${e.title}」`, `Missed "${e.titleEn || e.title}"`)); } });
+  if (!m.ate) { m.health = clamp(m.health - 8); m.happiness = clamp(m.happiness - 5); notes.push(T(`${cnDate(state.day)}没吃饭`, `Skipped meals on ${cnDate(state.day)}`)); }
+  m.health = clamp(m.health - 2); m.happiness = clamp(m.happiness - 3);
+  if (m.loc !== 'dogwood') { money(-35, '住宿：' + LOCS[m.loc].name, 'Lodging: ' + LOCS[m.loc].nameEn); notes.push(T(`在${ln(m.loc)}住了一晚`, `Stayed the night in ${ln(m.loc)}`)); }
+  state.day = addDays(state.day, 1);
+  if (toDate(state.day).getDay() === 1) { money(-90, '每周狗屋房租', 'Weekly rent'); notes.push(T('交了这周的狗屋房租', 'Paid this week’s rent')); }
+  const r = rng(hash('gift' + state.day));
+  Object.keys(m.friends).forEach((id) => {
+    if (m.friends[id] >= 50 && r() < 0.08) { const keys = ['bone', 'kibble', 'ball', 'salmon', 'squirrel']; const k = keys[Math.floor(r() * keys.length)]; m.inv[k] = (m.inv[k] || 0) + 1; notes.push(T(`${dogById(id).name}送来了${iname(k)}`, `${dn(dogById(id))} sent you a ${iname(k).toLowerCase()}`)); }
+  });
+  m.energy = 100; m.ate = false; m.used = {};
+}
+// The game day follows the real calendar. When the date changes, settle the days that passed and say good morning.
+function catchUp(show) {
+  const t = today();
+  if (state.day >= t) { if (show) toast(T('今天还没结束，明天体力会回满', 'Today is not over yet. Energy refills tomorrow.')); return false; }
+  const m = state.me, notes = [], before = { c: m.coins, h: m.health, p: m.happiness };
+  let n = 0;
+  while (state.day < t && n++ < 7) endOfDay(notes);
+  if (state.day < t) { state.day = t; notes.push(T('离开了好一阵子，欢迎回来', 'You were away for a while. Welcome back')); }
+  if (m.coins < 0) { m.happiness = clamp(m.happiness - 5); notes.push(T('欠钱了，有点焦虑', 'In debt and a little anxious')); }
+  if (m.health <= 0) { m.health = 50; money(-100, '紧急送医', 'Emergency vet visit'); notes.push(T('身体撑不住，被送去了宠物医院', 'Collapsed and was taken to the vet')); }
+  state.calSel = state.day; state.calMonth = state.day.slice(0, 7);
+  state.hist.push({ day: state.day, c: m.coins, h: m.health, p: m.happiness }); if (state.hist.length > 60) state.hist.splice(0, state.hist.length - 60);
+  render();
+  if (!m.profileDone) return true;
+  const w = weather(state.day);
+  const todayEv = eventsOn(state.day).filter((e) => !e.weekly || state.joined[e.id] || e.joinedSrv);
+  const delta = (a, b) => sg(b - a).replace(/^0$/, '+0');
+  sheet(`<div class="row">${ava(m.breed, 56, 'me', true)}<div class="grow"><h2>${T('早上好，', 'Good morning, ')}${esc(myName())}</h2><div class="muted" style="font-size:13px;display:flex;align-items:center;gap:4px">${cnDate(state.day)} · <span style="width:14px;height:14px;display:inline-flex">${w.i}</span> ${w.n} ${w.t}°C</div></div></div>
+    <div class="fx"><span class="c">${T('金币', 'Coins')} ${delta(before.c, m.coins)}</span><span class="h">${T('健康', 'Health')} ${delta(before.h, m.health)}</span><span class="p">${T('幸福', 'Happiness')} ${delta(before.p, m.happiness)}</span><span class="e">${T('体力回满', 'Energy refilled')}</span></div>
+    <ul>${notes.map((x) => `<li>${esc(x)}</li>`).join('') || `<li>${T('平静的一夜', 'A quiet night')}</li>`}${w.k === 'rain' && !m.gear.raincoat ? `<li>${T('今天下雨，出门记得穿雨衣', 'Rain today. Wear a raincoat outside')}</li>` : ''}${todayEv.map((e) => `<li>${T('今天有活动：', 'Today: ')}${esc(et(e))}${T(`（${ln(e.loc)}）`, ` (${ln(e.loc)})`)}</li>`).join('')}${inboxCount() ? `<li>${T(`有 ${inboxCount()} 条新消息`, `${inboxCount()} new in your inbox`)}</li>` : ''}</ul>
+    <button class="btn" data-act="close">${T('开始新的一天', 'Start the day')}</button>`);
+  return true;
+}
+function needEnergy(n) { if (n > 0 && state.me.energy < n) { toast(T('体力用完了，明天会回满', 'Out of energy. It refills tomorrow.')); return false; } return true; }
 function bond(id, n) { const m = state.me; m.friends[id] = Math.min(100, (m.friends[id] || 0) + n); }
 
 const ACT = {
@@ -1095,40 +1290,91 @@ const ACT = {
     toast(msg); render();
   },
   dog(d) {
-    const dg = dogById(d.v), m = state.me, f = m.friends[dg.id];
-    const where = dogWhere(dg, state.day);
-    const bd = EN() ? `${MON_EN[+dg.bday.slice(0, 2) - 1]} ${+dg.bday.slice(3)}` : `${+dg.bday.slice(0, 2)}月${+dg.bday.slice(3)}日`;
-    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dn(dg))}</h2>${dg.owner ? `<div style="font-size:13px;font-weight:700">${T('玩家：', 'Player: ')}${esc(owner(dg))}</div>` : ''}<div class="muted" style="font-size:13px">${bn(dg.breed)} · Dogwood ${dept(dg.dept)} · ${T('住在', 'lives in ')}${dist(dg.home)}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">${T('好感', 'Friendship')} ${f}</span>` : ''}</div></div>
-      <div class="fx"><span class="e">${T('性格：', '')}${trait(dg.trait)}</span><span class="p">${T('最爱：', 'Loves: ')}${iname(dg.fav)}</span><span class="c">${T('生日 ', 'Birthday ')}${bd}</span></div>
-      <div class="muted" style="font-size:13px">${T(`今天在${ln(where)}${where === state.me.loc ? '，就在你附近' : ''}。`, `In ${ln(where)} today${where === state.me.loc ? ', right near you' : ''}.`)}</div>
-      <div class="row">${f !== undefined ? `<button class="btn" data-act="play" data-v="${dg.id}">${T('一起玩', 'Play')}</button><button class="btn pink" data-act="gift" data-v="${dg.id}">${T('送礼', 'Gift')}</button>` : `<button class="btn" data-act="add" data-v="${dg.id}">${T('加好友', 'Add friend')}</button>`}<button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button></div>`);
+    const dg = dogById(d.v); if (!dg) return;
+    const f = fl(dg), where = dogWhere(dg, state.day);
+    const bd = dg.bday ? (EN() ? `${MON_EN[+dg.bday.slice(0, 2) - 1]} ${+dg.bday.slice(3)}` : `${+dg.bday.slice(0, 2)}月${+dg.bday.slice(3)}日`) : '';
+    const chips = dg.real
+      ? `${dg.bio ? `<span class="e">“${esc(dg.bio)}”</span>` : ''}${bd ? `<span class="c">${T('生日 ', 'Birthday ')}${bd}</span>` : ''}`
+      : `<span class="e">${T('性格：', '')}${trait(dg.trait)}</span><span class="p">${T('最爱：', 'Loves: ')}${iname(dg.fav)}</span><span class="c">${T('生日 ', 'Birthday ')}${bd}</span>`;
+    const whereLine = dg.real && !dg.active ? T('今天还没上线。', 'Not on yet today.') : T(`今天在${ln(where)}${where === state.me.loc ? '，就在你附近' : ''}。`, `In ${ln(where)} today${where === state.me.loc ? ', right near you' : ''}.`);
+    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dn(dg))}</h2>${dg.real ? `<div style="font-size:13px;font-weight:700">${T('同事 · 真人玩家', 'Coworker · real player')}</div>` : dg.owner ? `<div style="font-size:13px;font-weight:700">${T('玩家：', 'Player: ')}${esc(owner(dg))}</div>` : ''}<div class="muted" style="font-size:13px">${bn(dg.breed)}${dg.dept ? ' · Dogwood ' + dept(dg.dept) : ''}${dg.home ? ' · ' + T('住在', 'lives in ') + dist(dg.home) : ''}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">${T('好感', 'Friendship')} ${f}</span>` : ''}</div></div>
+      ${chips ? `<div class="fx">${chips}</div>` : ''}
+      <div class="muted" style="font-size:13px">${whereLine}</div>
+      <div class="row">${relButtons(dg, true)}<button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button></div>`);
   },
-  add(d) { const dg = dogById(d.v); state.me.friends[dg.id] = 10; toast(T(`你和${dg.name}成为朋友了`, `You and ${dn(dg)} are now friends`)); closeSheet(); render(); },
+  add(d) {
+    const dg = dogById(d.v); if (!dg) return;
+    if (dg.real) { closeSheet(); act(api('POST', 'api/friends/request', { to: dg.pid }), (r) => r.friends ? T(`你和${dg.name}成为朋友了`, `You and ${dn(dg)} are now friends`) : T(`已向${dg.name}发出好友申请`, `Friend request sent to ${dn(dg)}`)); return; }
+    state.me.friends[dg.id] = 10; toast(T(`你和${dg.name}成为朋友了`, `You and ${dn(dg)} are now friends`)); closeSheet(); render();
+  },
+  acceptReq(d) { closeSheet(); act(api('POST', 'api/friends/accept', { from: d.v }), T('你们成为朋友了', 'You are now friends')); },
+  declineReq(d) { act(api('POST', 'api/friends/decline', { from: d.v })).then(() => ACT.inbox()); },
   play(d) {
-    const dg = dogById(d.v), m = state.me, w = dogWhere(dg, state.day);
+    const dg = dogById(d.v), m = state.me; if (!dg) return;
+    const w = dogWhere(dg, state.day);
+    if (dg.real && !dg.active) { toast(T(`${dg.name}今天还没上线`, `${dn(dg)} is not on yet today`)); return; }
     if (w !== m.loc) { toast(T(`${dg.name}今天在${ln(w)}，不在你附近`, `${dn(dg)} is in ${ln(w)} today, not near you`)); return; }
     if (m.used['play' + dg.id]) { toast(T(`今天已经和${dg.name}玩过了`, `You already played with ${dn(dg)} today`)); return; }
     if (!needEnergy(10)) return;
-    apply({ e: 10, p: 6 }); bond(dg.id, 8 + (m.gear.bandana ? 4 : 0)); m.used['play' + dg.id] = true;
-    toast(T(`和${dg.name}玩了追尾巴！幸福 +6`, `Played tag with ${dn(dg)}! Happiness +6`)); closeSheet(); render();
+    const done = () => { apply({ e: 10, p: 6 }); m.used['play' + dg.id] = true; closeSheet(); render(); toast(T(`和${dg.name}玩了追尾巴！幸福 +6`, `Played tag with ${dn(dg)}! Happiness +6`)); };
+    if (dg.real) { pushNow().then(() => api('POST', 'api/play', { with: dg.pid, day: state.day })).then(() => { done(); sync(true); }).catch((e) => toast(e.code === 'already_played' ? T(`今天已经和${dg.name}玩过了`, `You already played with ${dn(dg)} today`) : e.code === 'not_together' ? T('你们要在同一个地方才能一起玩', 'You need to be in the same place') : T('连不上服务器，稍后再试', 'Cannot reach the server. Try again soon.'))); return; }
+    bond(dg.id, 8 + (m.gear.bandana ? 4 : 0)); done();
   },
   gift(d) {
-    const dg = dogById(d.v), m = state.me;
+    const dg = dogById(d.v), m = state.me; if (!dg) return;
     const owned = Object.keys(m.inv).filter((k) => m.inv[k] > 0 && !(ITEMS[k].type === 'gear' && m.gear[k]));
-    sheet(`<h2>${T(`送给${esc(dg.name)}什么？`, `What will you give ${esc(dn(dg))}?`)}</h2><div class="muted" style="font-size:13px">${T(`${esc(dg.name)}最喜欢${iname(dg.fav)}，送这个好感翻倍。`, `${esc(dn(dg))} loves the ${iname(dg.fav).toLowerCase()}. It counts double.`)}</div>
-      ${owned.length ? `<div class="items">${owned.map((k) => `<button class="item" style="border:0;text-align:left" data-act="give" data-v="${dg.id}" data-k="${k}"><span class="ico">${icon(k)}</span><span class="nm">${iname(k)}${k === dg.fav ? ` <span class="tag pink">${T('最爱', 'Favorite')}</span>` : ''}</span><span class="qty">×${m.inv[k]}</span></button>`).join('')}</div>` : `<div class="empty">${T('背包里没有能送的东西，先去宠物店买点吧。', 'Nothing to give. Buy something at the pet shop first.')}</div>`}
+    const hint = dg.real ? T(`礼物会送到${esc(dg.name)}的收件箱。`, `The gift goes to ${esc(dn(dg))}'s inbox.`) : T(`${esc(dg.name)}最喜欢${iname(dg.fav)}，送这个好感翻倍。`, `${esc(dn(dg))} loves the ${iname(dg.fav).toLowerCase()}. It counts double.`);
+    sheet(`<h2>${T(`送给${esc(dg.name)}什么？`, `What will you give ${esc(dn(dg))}?`)}</h2><div class="muted" style="font-size:13px">${hint}</div>
+      ${owned.length ? `<div class="items">${owned.map((k) => `<button class="item" style="border:0;text-align:left" data-act="give" data-v="${dg.id}" data-k="${k}"><span class="ico">${icon(k)}</span><span class="nm">${iname(k)}${!dg.real && k === dg.fav ? ` <span class="tag pink">${T('最爱', 'Favorite')}</span>` : ''}</span><span class="qty">×${m.inv[k]}</span></button>`).join('')}</div>` : `<div class="empty">${T('背包里没有能送的东西，先去宠物店买点吧。', 'Nothing to give. Buy something at the pet shop first.')}</div>`}
       <button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button>`);
   },
   give(d) {
-    const dg = dogById(d.v), m = state.me, k = d.k;
+    const dg = dogById(d.v), m = state.me, k = d.k; if (!dg) return;
     if (!(m.inv[k] > 0)) return;
-    m.inv[k]--; if (!m.inv[k]) delete m.inv[k];
+    const take = () => { m.inv[k]--; if (!m.inv[k]) delete m.inv[k]; apply({ p: 4 }); };
+    if (dg.real) {
+      closeSheet();
+      act(api('POST', 'api/gifts', { to: dg.pid, item: k, day: state.day }), (r) => { take(); render(); return r.birthday ? T(`生日礼物！${dg.name}会超感动`, `A birthday gift! ${dn(dg)} will love it`) : T(`${iname(k)}已经送给${dg.name}`, `Sent the ${iname(k).toLowerCase()} to ${dn(dg)}`); });
+      return;
+    }
+    take();
     const n = k === dg.fav ? 20 : 10;
-    bond(dg.id, n); apply({ p: 4 });
+    bond(dg.id, n);
     const bd = eventsOn(state.day).find((e) => e.friend === dg.id);
     if (bd) { bond(dg.id, 10); toast(T(`生日礼物！${dg.name}超感动，好感 +${n + 10}`, `A birthday gift! ${dn(dg)} is touched. Friendship +${n + 10}`)); }
     else toast(T(`${dg.name}收到${iname(k)}，好感 +${n}`, `${dn(dg)} got the ${iname(k).toLowerCase()}. Friendship +${n}`));
     closeSheet(); render();
+  },
+  claimGift(d) {
+    act(api('POST', `api/gifts/${d.v}/claim`), (r) => { state.me.inv[r.item] = (state.me.inv[r.item] || 0) + 1; save(); return T(`收下了${iname(r.item)}`, `Got the ${iname(r.item).toLowerCase()}`); }).then(() => ACT.inbox());
+  },
+  inbox() {
+    const D = NET.data;
+    if (!D) { sheet(`<h2>${T('消息', 'Inbox')}</h2><div class="empty">${T('连上 Animal Network 服务器后，好友申请、礼物和同事动态会出现在这里。', 'Friend requests, gifts and coworker news show up here once you are connected to an Animal Network server.')}</div><button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button>`); return; }
+    const face = (pid) => { const dg = dogById('p:' + pid); return dg ? ava(dg.breed, 40, dg.id) : ava('golden', 40, pid); };
+    const reqs = D.incoming.map((r) => `<div class="act">${face(r.id)}<div class="grow"><div class="t">${esc(pname(r.id))}</div><div class="d">${T('想和你做朋友', 'wants to be friends')}</div></div><button class="btn sm" data-act="acceptReq" data-v="${r.id}">${T('接受', 'Accept')}</button><button class="btn sm ghost" data-act="declineReq" data-v="${r.id}">${T('忽略', 'Ignore')}</button></div>`).join('');
+    const gifts = D.gifts.map((g) => `<div class="act"><span class="item" style="padding:0;background:none"><span class="ico">${icon(g.item)}</span></span><div class="grow"><div class="t">${esc(pname(g.from))}</div><div class="d">${T(`送你一份${iname(g.item)}`, `sent you a ${iname(g.item).toLowerCase()}`)}</div></div><button class="btn sm" data-act="claimGift" data-v="${g.id}">${T('收下', 'Accept')}</button></div>`).join('');
+    const line = (a) => {
+      const who = esc(pname(a.actor)), x = a.data || {};
+      if (a.kind === 'join') return T(`${who} 加入了 Animal Network`, `${who} joined Animal Network`);
+      if (a.kind === 'friends') return T(`${who} 和 ${esc(pname(x.with))} 成为朋友`, `${who} and ${esc(pname(x.with))} became friends`);
+      if (a.kind === 'play') return T(`${who} 和 ${esc(pname(x.with))} 在${ln(x.loc)}玩耍`, `${who} played with ${esc(pname(x.with))} in ${ln(x.loc)}`);
+      if (a.kind === 'gift') return T(`${who} 送了 ${esc(pname(x.to))} 一份${iname(x.item)}`, `${who} gave ${esc(pname(x.to))} a ${iname(x.item).toLowerCase()}`);
+      if (a.kind === 'event') return T(`${who} 发起了「${esc(x.title)}」（${cnDate(x.date)}，${ln(x.loc)}）`, `${who} is hosting "${esc(x.title)}" (${cnDate(x.date)}, ${ln(x.loc)})`);
+      if (a.kind === 'attend') return T(`${who} 参加了「${esc(x.title)}」`, `${who} went to "${esc(x.title)}"`);
+      if (a.kind === 'invite' && x.to === D.me) return T(`${who} 邀请你参加「${esc(x.title)}」`, `${who} invited you to "${esc(x.title)}"`);
+      return '';
+    };
+    const feed = D.activity.map(line).filter(Boolean).slice(0, 15).map((t) => `<li>${t}</li>`).join('');
+    sheet(`<h2>${T('消息', 'Inbox')}</h2>
+      ${reqs || gifts ? `<div class="acts" style="margin:0">${reqs}${gifts}</div>` : `<div class="muted" style="font-size:14px">${T('没有新的好友申请或礼物。', 'No new friend requests or gifts.')}</div>`}
+      <div class="section-title"><h2 style="font-size:17px">${T('同事动态', 'Coworker news')}</h2></div>
+      ${feed ? `<ul class="feed">${feed}</ul>` : `<div class="muted" style="font-size:14px">${T('还没有动态。', 'Nothing yet.')}</div>`}
+      <button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button>`);
+  },
+  rejoin() {
+    if (NET.inviteRequired) { renderOnboard(true); return; }
+    act(joinServer(''), T('加入成功！', 'You joined!'));
   },
   fview(d) { state.fview = d.v; render(); },
   buy(d) {
@@ -1149,18 +1395,31 @@ const ACT = {
   },
   month(d) { const [y, mo] = state.calMonth.split('-').map(Number); const n = new Date(y, mo - 1 + +d.v, 1, 12); state.calMonth = fmt(n).slice(0, 7); render(); },
   cday(d) { state.calSel = d.v; if (d.v.slice(0, 7) !== state.calMonth) state.calMonth = d.v.slice(0, 7); render(); },
-  rsvp(d) { if (state.joined[d.v]) { delete state.joined[d.v]; toast(T('已取消报名', 'Sign-up canceled')); } else { state.joined[d.v] = true; toast(T('报名成功，记得当天去', 'Signed up. Remember to go on the day.')); } render(); },
-  attend(d) {
-    const e = findEvent(d.v), m = state.me; if (!e || state.attended[e.id]) return;
+  rsvp(d) {
+    if (String(d.v).startsWith('srv')) {
+      const e = findEvent(d.v, d.d); const going = !(e && e.joinedSrv);
+      act(api('POST', `api/events/${d.v}/rsvp`, { going }), going ? T('报名成功，记得当天去', 'Signed up. Remember to go on the day.') : T('已取消报名', 'Sign-up canceled'));
+      return;
+    }
+    if (state.joined[d.v]) { delete state.joined[d.v]; toast(T('已取消报名', 'Sign-up canceled')); } else { state.joined[d.v] = true; toast(T('报名成功，记得当天去', 'Signed up. Remember to go on the day.')); } render();
+  },
+  async attend(d) {
+    const e = findEvent(d.v), m = state.me; if (!e || state.attended[e.id] || e.attendedSrv) return;
     if (m.loc !== e.loc) { toast(T(`要先去${ln(e.loc)}`, `Go to ${ln(e.loc)} first`)); return; }
     if (!needEnergy(20)) return;
-    if (e.fee) { if (m.coins < e.fee) { toast(T('金币不够付报名费', 'Not enough coins for the fee')); return; } money(-e.fee, '活动：' + e.title, 'Event: ' + (e.titleEn || e.title)); }
+    if (e.fee && m.coins < e.fee) { toast(T('金币不够付报名费', 'Not enough coins for the fee')); return; }
+    const met = [];
+    if (e.server) {
+      const r = await act(api('POST', `api/events/${e.id}/attend`, { day: state.day }));
+      if (!r) return;
+      r.met.forEach((pid) => met.push(pname(pid)));
+    }
+    if (e.fee) money(-e.fee, '活动：' + e.title, 'Event: ' + (e.titleEn || e.title));
     let p = e.p || 0; const bonus = e.fest && m.gear.sweater ? 8 : 0; p += bonus;
     apply({ e: 20, h: e.h, p });
     state.attended[e.id] = true;
-    const met = [];
     if (e.friend) { bond(e.friend, 12); met.push(dn(dogById(e.friend))); }
-    if (e.invited) e.invited.forEach((id) => { bond(id, 10); met.push(dn(dogById(id))); });
+    if (e.invited) e.invited.forEach((id) => { const x = dogById(id); if (x && !x.real) { bond(id, 10); met.push(dn(x)); } });
     if (e.bond) {
       const r = rng(hash(e.id));
       const pool = DOGS.filter((x) => dogWhere(x, state.day) === e.loc);
@@ -1171,60 +1430,41 @@ const ACT = {
   },
   newev() {
     const m = state.me;
-    const fr = Object.keys(m.friends).map((id) => dogById(id)).filter(Boolean);
-    sheet(`<h2>${T('办一个活动', 'Host an event')}</h2><form class="form" id="evform">
+    const fr = realPlayers().filter((d) => fl(d) !== undefined).concat(Object.keys(m.friends).map((id) => dogById(id)).filter(Boolean));
+    const shared = !!NET.data;
+    sheet(`<h2>${T('办一个活动', 'Host an event')}</h2>${shared ? `<div class="muted" style="font-size:13px">${T('所有同事都能看到并报名。', 'Every coworker can see it and sign up.')}</div>` : ''}<form class="form" id="evform">
       <label>${T('活动名称', 'Event name')}<input type="text" id="ev-title" maxlength="32" value="${esc(T(`${myName()}的雨天茶话会`, `${myName()}'s rainy-day tea`))}" required></label>
-      <label>${T('日期', 'Date')}<input type="date" id="ev-date" value="${state.calSel}" min="${state.day}" required></label>
+      <label>${T('日期', 'Date')}<input type="date" id="ev-date" value="${state.calSel < state.day ? state.day : state.calSel}" min="${state.day}" required></label>
       <label>${T('地点', 'Place')}<select id="ev-loc">${Object.keys(LOCS).map((k) => `<option value="${k}">${ln(k)}</option>`).join('')}</select></label>
       <label>${T('邀请朋友（最多 6 个）', 'Invite friends (up to 6)')}</label>
-      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(dn(x))}</button>`).join('') : `<span class="muted" style="font-size:13px">${T('还没有朋友可以邀请。', 'No friends to invite yet.')}</span>`}</div>
+      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(dn(x))}${x.real ? ' ●' : ''}</button>`).join('') : `<span class="muted" style="font-size:13px">${T('还没有朋友可以邀请。', 'No friends to invite yet.')}</span>`}</div>
       <div class="row"><button class="btn" type="submit">${T('创建并报名', 'Create and sign up')}</button><button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button></div></form>`);
     const box = $('#ev-friends');
     box.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (!b) return; ev.stopPropagation(); const on = b.getAttribute('aria-pressed') === 'true'; if (!on && box.querySelectorAll('[aria-pressed="true"]').length >= 6) { toast(T('最多邀请 6 个朋友', 'You can invite up to 6 friends')); return; } b.setAttribute('aria-pressed', String(!on)); });
     $('#evform').addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const date = $('#ev-date').value; const title = $('#ev-title').value.trim();
+      const date = $('#ev-date').value; const title = $('#ev-title').value.trim(); const loc = $('#ev-loc').value;
       if (!title) { toast(T('给活动起个名字吧', 'Give the event a name')); return; }
       if (!date || date < state.day) { toast(T('日期不能早于今天', 'The date cannot be in the past')); return; }
-      const invited = [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => +b.dataset.id);
-      const c = { id: 'c' + (state.seq++), date, title, loc: $('#ev-loc').value, p: 10 + invited.length * 2, custom: true, invited, d: '自己办的活动', dEn: 'An event you are hosting' };
-      state.custom.push(c); state.joined[c.id] = true; state.calSel = date; state.calMonth = date.slice(0, 7);
-      closeSheet(); toast(invited.length ? T(`已邀请 ${invited.length} 个朋友`, `Invited ${invited.length} friends`) : T('活动创建好了', 'Event created')); render();
+      const picked = [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.id);
+      const npc = picked.filter((id) => !id.startsWith('p:')).map(Number), real = picked.filter((id) => id.startsWith('p:')).map((id) => id.slice(2));
+      state.calSel = date; state.calMonth = date.slice(0, 7);
+      if (shared) {
+        closeSheet();
+        act(api('POST', 'api/events', { title, date, loc, invite: real }), T('活动发布了，同事们都能看到', 'Event posted for all coworkers'));
+        return;
+      }
+      const c = { id: 'c' + (state.seq++), date, title, loc, p: 10 + npc.length * 2, custom: true, invited: npc, d: '自己办的活动', dEn: 'An event you are hosting' };
+      state.custom.push(c); state.joined[c.id] = true;
+      closeSheet(); toast(npc.length ? T(`已邀请 ${npc.length} 个朋友`, `Invited ${npc.length} friends`) : T('活动创建好了', 'Event created')); render();
     });
   },
   edit() { renderOnboard(true); },
-  reset() { sheet(`<h2>${T('重新开始？', 'Start over?')}</h2><p class="muted" style="margin:0">${T('金币、朋友、物品和活动都会清空，回到 2026 年 11 月 27 日。', 'Coins, friends, items and events will be cleared, back to November 27, 2026.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">${T('确定重来', 'Start over')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`); },
+  reset() { sheet(`<h2>${T('重新开始？', 'Start over?')}</h2><p class="muted" style="margin:0">${T('这台设备上的金币、物品和进度都会清空，从今天重新开始。服务器上的同事和好友关系不受影响。', 'Coins, items and progress on this device will be cleared and you start fresh today. Your coworkers and friendships on the server stay.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">${T('确定重来', 'Start over')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`); },
   doreset() { const lang = state.me.lang; state = newGame(); state.me.lang = lang; closeSheet(); render(); toast(T('欢迎入职 Dogwood', 'Welcome to Dogwood')); },
   close() { closeSheet(); },
   profile() { renderOnboard(state.me.profileDone); },
-  sleep() {
-    const m = state.me, notes = [];
-    const before = { c: m.coins, h: m.health, p: m.happiness };
-    eventsOn(state.day).forEach((e) => { if (state.joined[e.id] && !state.attended[e.id]) { m.happiness = clamp(m.happiness - 4); notes.push(T(`错过了报名的「${e.title}」`, `Missed "${e.titleEn || e.title}"`)); } });
-    if (!m.ate) { m.health = clamp(m.health - 8); m.happiness = clamp(m.happiness - 5); notes.push(T('今天没吃饭，肚子咕咕叫', 'Skipped a meal today. Tummy is rumbling')); }
-    m.health = clamp(m.health - 2); m.happiness = clamp(m.happiness - 3);
-    if (m.loc !== 'dogwood') { money(-35, '住宿：' + LOCS[m.loc].name, 'Lodging: ' + LOCS[m.loc].nameEn); notes.push(T(`在${ln(m.loc)}住了一晚`, `Stayed the night in ${ln(m.loc)}`)); }
-    state.day = addDays(state.day, 1);
-    const dow = toDate(state.day).getDay();
-    if (dow === 1) { money(-90, '每周狗屋房租', 'Weekly rent'); notes.push(T('交了这周的狗屋房租', 'Paid this week’s rent')); }
-    if (m.coins < 0) { m.happiness = clamp(m.happiness - 5); notes.push(T('欠钱了，有点焦虑', 'In debt and a little anxious')); }
-    const r = rng(hash('gift' + state.day));
-    Object.keys(m.friends).forEach((id) => {
-      if (m.friends[id] >= 50 && r() < 0.08) { const keys = ['bone', 'kibble', 'ball', 'salmon', 'squirrel']; const k = keys[Math.floor(r() * keys.length)]; m.inv[k] = (m.inv[k] || 0) + 1; notes.push(T(`${dogById(id).name}送来了${iname(k)}`, `${dn(dogById(id))} sent you a ${iname(k).toLowerCase()}`)); }
-    });
-    if (m.health <= 0) { m.health = 50; money(-100, '紧急送医', 'Emergency vet visit'); notes.push(T('身体撑不住，被送去了宠物医院', 'Collapsed and was taken to the vet')); }
-    m.energy = 100; m.ate = false; m.used = {};
-    state.calSel = state.day; state.calMonth = state.day.slice(0, 7);
-    state.hist.push({ day: state.day, c: m.coins, h: m.health, p: m.happiness }); if (state.hist.length > 60) state.hist.shift();
-    const w = weather(state.day);
-    const today = eventsOn(state.day).filter((e) => !e.weekly || state.joined[e.id]);
-    const delta = (a, b) => sg(b - a).replace(/^0$/, '+0');
-    sheet(`<div class="row">${ava(m.breed, 56, 'me', true)}<div class="grow"><h2>${T('早上好，', 'Good morning, ')}${esc(myName())}</h2><div class="muted" style="font-size:13px;display:flex;align-items:center;gap:4px">${cnDate(state.day)} · <span style="width:14px;height:14px;display:inline-flex">${w.i}</span> ${w.n} ${w.t}°C</div></div></div>
-      <div class="fx"><span class="c">${T('金币', 'Coins')} ${delta(before.c, m.coins)}</span><span class="h">${T('健康', 'Health')} ${delta(before.h, m.health)}</span><span class="p">${T('幸福', 'Happiness')} ${delta(before.p, m.happiness)}</span><span class="e">${T('体力回满', 'Energy refilled')}</span></div>
-      <ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('') || `<li>${T('平静的一夜', 'A quiet night')}</li>`}${w.k === 'rain' && !m.gear.raincoat ? `<li>${T('今天下雨，出门记得穿雨衣', 'Rain today. Wear a raincoat outside')}</li>` : ''}${today.map((e) => `<li>${T('今天有活动：', 'Today: ')}${esc(et(e))}${T(`（${ln(e.loc)}）`, ` (${ln(e.loc)})`)}</li>`).join('')}</ul>
-      <button class="btn" data-act="close">${T('开始新的一天', 'Start the day')}</button>`);
-    render();
-  }
+  sleep() { catchUp(true); }
 };
 
 document.addEventListener('click', (e) => {
@@ -1238,14 +1478,33 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
 });
 
-function start(data) {
+async function start(data) {
   state = (data && data.state) || load();
   if (!state.me.friends) state.me.friends = {};
   if (!state.me.lang) state.me.lang = 'zh';
   if (!state.me.nameEn) state.me.nameEn = state.me.name === '夏雨荷' ? 'Shakira' : state.me.name;
   if (state.me.photo === undefined) state.me.photo = state.me.name === '夏雨荷' && state.me.breed === 'gsd' ? 'xia' : null;
   if (state.me.profileDone === undefined) { state.me.profileDone = false; if (state.me.name === '阿德') state.me.name = '夏雨荷'; }
+  if (!state.joinDay) state.joinDay = state.day;
+  if (state.day > today()) state.day = today();
   render();
+  await probe();
+  if (NET.online && !state.me.profileDone && $('#onb')) {
+    const v = (id) => ($(id) || {}).value || '';
+    renderOnboard(false, { name: v('#onb-name'), nameEn: v('#onb-name-en'), breed: v('#onb-breed') || state.me.breed, dept: v('#onb-dept') || state.me.dept, bio: v('#onb-bio'), bday: v('#onb-bday'), photo: state.me.photo || null });
+  }
+  if (NET.online && state.auth) {
+    try {
+      const me = await api('GET', 'api/me');
+      if (me.state && (me.state.savedAt || 0) > (state.savedAt || 0)) { const auth = state.auth; state = me.state; state.auth = auth; }
+    } catch (e) { if (e.status === 401) state.auth = null; }
+  }
+  if (NET.online && !state.auth && state.me.profileDone && !NET.inviteRequired) { try { await joinServer(''); } catch (e) { /* stays solo until joined */ } }
+  catchUp(false);
+  await sync(true);
+  render();
+  if (NET.online) startSync();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { catchUp(false); sync(); } });
 }
 if (window.claude && window.claude.hot) window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ state }));
 window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start(window.claude && window.claude.hot && window.claude.hot.data || {});

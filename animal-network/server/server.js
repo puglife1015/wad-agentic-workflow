@@ -1,0 +1,347 @@
+// Animal Network game server.
+// Zero dependencies: Node.js 22.5+ (node:http + node:sqlite).
+// Serves the API under /api and, if present, the web app from ../www.
+//
+// Environment:
+//   PORT         port to listen on (default 8787)
+//   DB_PATH      SQLite file (default ./data/animal-network.db)
+//   INVITE_CODE  if set, players must enter this code to join (keeps it to coworkers)
+//   WEB_DIR      static files to serve (default ../www)
+
+'use strict';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = +process.env.PORT || 8787;
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'animal-network.db');
+const INVITE_CODE = (process.env.INVITE_CODE || '').trim();
+const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'www');
+const MAX_BODY = 400 * 1024;
+const ITEMS = ['kibble', 'salmon', 'bone', 'vitamins', 'ball', 'frisbee', 'squirrel', 'raincoat', 'sweater', 'bandana'];
+const BREEDS = ['gsd', 'aussie', 'corgi', 'shiba', 'golden', 'lab', 'yellowlab', 'husky', 'border', 'beagle', 'frenchie', 'samoyed', 'poodle', 'dachshund', 'pom', 'bernese', 'schnauzer', 'dalmatian'];
+const LOCS = ['dogwood', 'tacoma', 'olympic', 'sanjuan', 'bellingham', 'leavenworth', 'wenatchee', 'yakima', 'rainier', 'longbeach', 'spokane', 'walla'];
+
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS players (
+    id TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL, name_en TEXT NOT NULL DEFAULT '', breed TEXT NOT NULL, dept TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '', bday TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'zh',
+    photo TEXT, photo_ver INTEGER NOT NULL DEFAULT 0,
+    loc TEXT NOT NULL DEFAULT 'dogwood', loc_day TEXT NOT NULL DEFAULT '',
+    health INTEGER NOT NULL DEFAULT 80, happiness INTEGER NOT NULL DEFAULT 75,
+    state TEXT, seen_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS friends (
+    a TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    level INTEGER NOT NULL DEFAULT 10, updated_at INTEGER NOT NULL, PRIMARY KEY (a, b), CHECK (a < b)
+  );
+  CREATE TABLE IF NOT EXISTS requests (
+    from_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, to_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL, PRIMARY KEY (from_id, to_id)
+  );
+  CREATE TABLE IF NOT EXISTS plays (
+    day TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (day, a, b)
+  );
+  CREATE TABLE IF NOT EXISTS gifts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, from_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    to_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, item TEXT NOT NULL, day TEXT NOT NULL,
+    claimed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, host TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, date TEXT NOT NULL, loc TEXT NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS rsvps (
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    attended INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (event_id, player_id)
+  );
+  CREATE TABLE IF NOT EXISTS feed (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL
+  );
+`);
+
+/* ---------- helpers ---------- */
+const now = () => Date.now();
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const pair = (x, y) => (x < y ? [x, y] : [y, x]);
+const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+class HttpError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
+const bad = (code, msg) => { throw new HttpError(400, code, msg); };
+
+function cleanProfile(b, partial) {
+  const out = {};
+  if (!partial || 'name' in b || 'nameEn' in b) {
+    out.name = str(b.name, 16); out.name_en = str(b.nameEn, 24);
+    if (!out.name && !out.name_en) bad('name_required', 'Enter a name');
+    out.name = out.name || out.name_en; out.name_en = out.name_en || out.name;
+  }
+  if (!partial || 'breed' in b) { if (!BREEDS.includes(b.breed)) bad('bad_breed'); out.breed = b.breed; }
+  if ('dept' in b) out.dept = str(b.dept, 12);
+  if ('bio' in b) out.bio = str(b.bio, 60);
+  if ('bday' in b) { const v = str(b.bday, 5); if (v && !/^\d{2}-\d{2}$/.test(v)) bad('bad_bday'); out.bday = v; }
+  if ('lang' in b) out.lang = b.lang === 'en' ? 'en' : 'zh';
+  if ('photo' in b) {
+    if (b.photo === null || b.photo === '') out.photo = null;
+    else if (typeof b.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.photo) && b.photo.length < 300 * 1024) out.photo = b.photo;
+    else bad('bad_photo', 'Photo must be a JPEG, PNG or WebP under 200 KB');
+  }
+  return out;
+}
+const publicPlayer = (p, day) => ({
+  id: p.id, name: p.name, nameEn: p.name_en, breed: p.breed, dept: p.dept, bio: p.bio, bday: p.bday,
+  photo: p.photo ? `api/photos/${p.id}?v=${p.photo_ver}` : null,
+  loc: p.loc_day === day ? p.loc : 'dogwood', active: p.loc_day === day, seenAt: p.seen_at
+});
+function feed(actor, kind, data) {
+  db.prepare('INSERT INTO feed (actor, kind, data, created_at) VALUES (?, ?, ?, ?)').run(actor, kind, JSON.stringify(data), now());
+  db.prepare('DELETE FROM feed WHERE id < (SELECT MAX(id) - 300 FROM feed)').run();
+}
+function friendLevel(x, y) { const [a, b] = pair(x, y); const r = db.prepare('SELECT level FROM friends WHERE a = ? AND b = ?').get(a, b); return r ? r.level : null; }
+function bump(x, y, n) {
+  const [a, b] = pair(x, y);
+  db.prepare('UPDATE friends SET level = MIN(100, level + ?), updated_at = ? WHERE a = ? AND b = ?').run(n, now(), a, b);
+}
+function requireFriend(me, other) { if (friendLevel(me, other) === null) throw new HttpError(403, 'not_friends', 'You are not friends yet'); }
+function playerOr404(id) { const p = db.prepare('SELECT * FROM players WHERE id = ?').get(String(id || '')); if (!p) throw new HttpError(404, 'no_player'); return p; }
+
+/* ---------- auth ---------- */
+function auth(req) {
+  const h = req.headers.authorization || '';
+  const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  if (!tok) throw new HttpError(401, 'no_token');
+  const p = db.prepare('SELECT * FROM players WHERE token_hash = ?').get(sha(tok));
+  if (!p) throw new HttpError(401, 'bad_token');
+  db.prepare('UPDATE players SET seen_at = ? WHERE id = ?').run(now(), p.id);
+  return p;
+}
+
+/* ---------- routes ---------- */
+const routes = [];
+const route = (method, pattern, handler) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), handler });
+
+route('GET', '/api/health', () => ({ ok: true, inviteRequired: !!INVITE_CODE, players: db.prepare('SELECT COUNT(*) n FROM players').get().n }));
+
+route('POST', '/api/join', ({ body }) => {
+  if (INVITE_CODE && str(body.inviteCode, 64) !== INVITE_CODE) throw new HttpError(403, 'bad_invite', 'Wrong invite code');
+  const p = cleanProfile(body, false);
+  const id = crypto.randomUUID();
+  const token = crypto.randomBytes(24).toString('base64url');
+  const t = now();
+  db.prepare(`INSERT INTO players (id, token_hash, name, name_en, breed, dept, bio, bday, lang, photo, photo_ver, created_at, updated_at, seen_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
+    .run(id, sha(token), p.name, p.name_en, p.breed, p.dept || '', p.bio || '', p.bday || '', p.lang || 'zh', p.photo || null, t, t, t);
+  feed(id, 'join', {});
+  return { token, id };
+});
+
+route('GET', '/api/me', ({ me }) => ({ id: me.id, state: me.state ? JSON.parse(me.state) : null }));
+
+route('PUT', '/api/me', ({ me, body }) => {
+  const p = cleanProfile(body, true);
+  const keys = Object.keys(p);
+  if (keys.length) {
+    const sets = keys.map((k) => `${k} = ?`).join(', ');
+    db.prepare(`UPDATE players SET ${sets}${'photo' in p ? ', photo_ver = photo_ver + 1' : ''}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => p[k]), now(), me.id);
+  }
+  return { ok: true };
+});
+
+// Saves the player's own game (coins, items, stats) so it follows them across devices, and their public whereabouts.
+route('PUT', '/api/me/state', ({ me, body }) => {
+  const s = JSON.stringify(body.state || null);
+  if (s.length > 200 * 1024) bad('state_too_big');
+  const loc = LOCS.includes(body.loc) ? body.loc : 'dogwood';
+  const day = isDay(body.day) ? body.day : '';
+  db.prepare('UPDATE players SET state = ?, loc = ?, loc_day = ?, health = ?, happiness = ?, updated_at = ? WHERE id = ?')
+    .run(s, loc, day, Math.max(0, Math.min(100, +body.health || 0)), Math.max(0, Math.min(100, +body.happiness || 0)), now(), me.id);
+  return { ok: true };
+});
+
+route('DELETE', '/api/me', ({ me }) => { db.prepare('DELETE FROM players WHERE id = ?').run(me.id); return { ok: true }; });
+
+route('GET', '/api/photos/:id', ({ params }) => {
+  const p = db.prepare('SELECT photo FROM players WHERE id = ?').get(params.id);
+  if (!p || !p.photo) throw new HttpError(404, 'no_photo');
+  const m = /^data:(image\/\w+);base64,(.*)$/.exec(p.photo);
+  return { raw: Buffer.from(m[2], 'base64'), type: m[1], cache: 'public, max-age=31536000, immutable' };
+});
+
+// One call the app polls every few seconds: everyone, my friendships, my inbox, upcoming events, recent activity.
+route('GET', '/api/sync', ({ me, query }) => {
+  const day = isDay(query.day) ? query.day : new Date().toISOString().slice(0, 10);
+  const players = db.prepare('SELECT * FROM players ORDER BY created_at').all().map((p) => publicPlayer(p, day));
+  const friends = db.prepare('SELECT a, b, level FROM friends WHERE a = ? OR b = ?').all(me.id, me.id).map((f) => ({ id: f.a === me.id ? f.b : f.a, level: f.level }));
+  const incoming = db.prepare('SELECT from_id AS id, created_at AS at FROM requests WHERE to_id = ?').all(me.id);
+  const outgoing = db.prepare('SELECT to_id AS id FROM requests WHERE from_id = ?').all(me.id).map((r) => r.id);
+  const gifts = db.prepare('SELECT id, from_id AS "from", item, day, created_at AS at FROM gifts WHERE to_id = ? AND claimed = 0').all(me.id);
+  const playedToday = db.prepare('SELECT a, b FROM plays WHERE day = ? AND (a = ? OR b = ?)').all(day, me.id, me.id).map((r) => (r.a === me.id ? r.b : r.a));
+  const events = db.prepare(`SELECT e.id, e.host, e.title, e.date, e.loc,
+      (SELECT json_group_array(player_id) FROM rsvps r WHERE r.event_id = e.id) AS going,
+      (SELECT json_group_array(player_id) FROM rsvps r WHERE r.event_id = e.id AND r.attended = 1) AS attended
+    FROM events e WHERE e.date >= date(?, '-14 days') ORDER BY e.date`).all(day)
+    .map((e) => ({ ...e, id: 'srv' + e.id, going: JSON.parse(e.going), attended: JSON.parse(e.attended) }));
+  const activity = db.prepare('SELECT actor, kind, data, created_at AS at FROM feed ORDER BY id DESC LIMIT 30').all().map((f) => ({ ...f, data: JSON.parse(f.data) }));
+  return { me: me.id, day, players, friends, incoming, outgoing, gifts, playedToday, events, activity, serverTime: now() };
+});
+
+route('POST', '/api/friends/request', ({ me, body }) => {
+  const other = playerOr404(body.to);
+  if (other.id === me.id) bad('self');
+  if (friendLevel(me.id, other.id) !== null) return { ok: true, already: true };
+  // If they already asked me, this accepts.
+  if (db.prepare('SELECT 1 FROM requests WHERE from_id = ? AND to_id = ?').get(other.id, me.id)) return accept(me, other);
+  db.prepare('INSERT OR IGNORE INTO requests (from_id, to_id, created_at) VALUES (?, ?, ?)').run(me.id, other.id, now());
+  return { ok: true, pending: true };
+});
+function accept(me, other) {
+  const [a, b] = pair(me.id, other.id);
+  db.prepare('INSERT OR IGNORE INTO friends (a, b, level, updated_at) VALUES (?, ?, 10, ?)').run(a, b, now());
+  db.prepare('DELETE FROM requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)').run(me.id, other.id, other.id, me.id);
+  feed(me.id, 'friends', { with: other.id });
+  return { ok: true, friends: true };
+}
+route('POST', '/api/friends/accept', ({ me, body }) => {
+  const other = playerOr404(body.from);
+  if (!db.prepare('SELECT 1 FROM requests WHERE from_id = ? AND to_id = ?').get(other.id, me.id)) throw new HttpError(404, 'no_request');
+  return accept(me, other);
+});
+route('POST', '/api/friends/decline', ({ me, body }) => {
+  db.prepare('DELETE FROM requests WHERE from_id = ? AND to_id = ?').run(String(body.from || ''), me.id);
+  return { ok: true };
+});
+
+route('POST', '/api/play', ({ me, body }) => {
+  const other = playerOr404(body.with);
+  requireFriend(me.id, other.id);
+  const day = isDay(body.day) ? body.day : bad('bad_day');
+  if (me.loc_day !== day || other.loc_day !== day || me.loc !== other.loc) throw new HttpError(409, 'not_together', 'You need to be in the same place today');
+  const [a, b] = pair(me.id, other.id);
+  const r = db.prepare('INSERT OR IGNORE INTO plays (day, a, b) VALUES (?, ?, ?)').run(day, a, b);
+  if (!r.changes) throw new HttpError(409, 'already_played', 'Already played together today');
+  bump(me.id, other.id, 8);
+  feed(me.id, 'play', { with: other.id, loc: me.loc });
+  return { ok: true, level: friendLevel(me.id, other.id) };
+});
+
+route('POST', '/api/gifts', ({ me, body }) => {
+  const other = playerOr404(body.to);
+  requireFriend(me.id, other.id);
+  if (!ITEMS.includes(body.item)) bad('bad_item');
+  const day = isDay(body.day) ? body.day : bad('bad_day');
+  const bdayBonus = other.bday && other.bday === day.slice(5) ? 10 : 0;
+  db.prepare('INSERT INTO gifts (from_id, to_id, item, day, created_at) VALUES (?, ?, ?, ?, ?)').run(me.id, other.id, body.item, day, now());
+  bump(me.id, other.id, 10 + bdayBonus);
+  feed(me.id, 'gift', { to: other.id, item: body.item });
+  return { ok: true, level: friendLevel(me.id, other.id), birthday: !!bdayBonus };
+});
+route('POST', '/api/gifts/:id/claim', ({ me, params }) => {
+  const g = db.prepare('SELECT * FROM gifts WHERE id = ? AND to_id = ? AND claimed = 0').get(+params.id, me.id);
+  if (!g) throw new HttpError(404, 'no_gift');
+  db.prepare('UPDATE gifts SET claimed = 1 WHERE id = ?').run(g.id);
+  return { ok: true, item: g.item };
+});
+
+route('POST', '/api/events', ({ me, body }) => {
+  const title = str(body.title, 32); if (!title) bad('title_required');
+  if (!isDay(body.date)) bad('bad_date');
+  if (!LOCS.includes(body.loc)) bad('bad_loc');
+  const r = db.prepare('INSERT INTO events (host, title, date, loc, created_at) VALUES (?, ?, ?, ?, ?)').run(me.id, title, body.date, body.loc, now());
+  const id = Number(r.lastInsertRowid);
+  db.prepare('INSERT INTO rsvps (event_id, player_id) VALUES (?, ?)').run(id, me.id);
+  for (const inv of (Array.isArray(body.invite) ? body.invite : []).slice(0, 20)) {
+    if (typeof inv === 'string' && friendLevel(me.id, inv) !== null) feed(me.id, 'invite', { to: inv, event: 'srv' + id, title });
+  }
+  feed(me.id, 'event', { event: 'srv' + id, title, date: body.date, loc: body.loc });
+  return { ok: true, id: 'srv' + id };
+});
+const eventId = (s) => { const m = /^srv(\d+)$/.exec(String(s)); if (!m) throw new HttpError(404, 'no_event'); const e = db.prepare('SELECT * FROM events WHERE id = ?').get(+m[1]); if (!e) throw new HttpError(404, 'no_event'); return e; };
+route('POST', '/api/events/:id/rsvp', ({ me, params, body }) => {
+  const e = eventId(params.id);
+  if (body.going === false) {
+    if (e.host === me.id) bad('host_cannot_leave');
+    db.prepare('DELETE FROM rsvps WHERE event_id = ? AND player_id = ?').run(e.id, me.id);
+  } else db.prepare('INSERT OR IGNORE INTO rsvps (event_id, player_id) VALUES (?, ?)').run(e.id, me.id);
+  return { ok: true };
+});
+// Attending: everyone else who already attended becomes a little closer to you.
+route('POST', '/api/events/:id/attend', ({ me, params, body }) => {
+  const e = eventId(params.id);
+  if (body.day !== e.date) throw new HttpError(409, 'not_today', 'This event is not today');
+  db.prepare('INSERT INTO rsvps (event_id, player_id, attended) VALUES (?, ?, 1) ON CONFLICT(event_id, player_id) DO UPDATE SET attended = 1').run(e.id, me.id);
+  const others = db.prepare('SELECT player_id FROM rsvps WHERE event_id = ? AND attended = 1 AND player_id != ?').all(e.id, me.id).map((r) => r.player_id);
+  for (const o of others) if (friendLevel(me.id, o) !== null) bump(me.id, o, 6);
+  feed(me.id, 'attend', { event: 'srv' + e.id, title: e.title });
+  return { ok: true, met: others };
+});
+route('DELETE', '/api/events/:id', ({ me, params }) => {
+  const e = eventId(params.id);
+  if (e.host !== me.id) throw new HttpError(403, 'not_host');
+  db.prepare('DELETE FROM events WHERE id = ?').run(e.id);
+  return { ok: true };
+});
+
+/* ---------- http plumbing ---------- */
+const PUBLIC = new Set(['/api/health', '/api/join']);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+
+function send(res, status, obj, extra) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
+  res.end(JSON.stringify(obj));
+}
+function cors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Max-Age', '86400');
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > MAX_BODY) { reject(new HttpError(413, 'too_big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { if (!chunks.length) return resolve({}); try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (e) { reject(new HttpError(400, 'bad_json')); } });
+    req.on('error', reject);
+  });
+}
+function serveStatic(req, res, pathname) {
+  if (!fs.existsSync(WEB_DIR)) { res.writeHead(404); return res.end('Run `npm run build` to create the web app.'); }
+  let rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
+  const file = path.join(WEB_DIR, rel);
+  if (!file.startsWith(path.resolve(WEB_DIR))) { res.writeHead(403); return res.end(); }
+  const target = fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(WEB_DIR, 'index.html');
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(target)] || 'application/octet-stream', 'Cache-Control': target.endsWith('.html') ? 'no-cache' : 'public, max-age=3600' });
+  fs.createReadStream(target).pipe(res);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
+  cors(res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  const r = routes.find((x) => x.method === req.method && x.re.test(url.pathname));
+  if (!r) return send(res, 404, { error: 'not_found' });
+  try {
+    const params = r.re.exec(url.pathname).groups || {};
+    const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
+    const me = PUBLIC.has(url.pathname) || url.pathname.startsWith('/api/photos/') ? null : auth(req);
+    const out = r.handler({ me, body, params, query: Object.fromEntries(url.searchParams) });
+    if (out && out.raw) { res.writeHead(200, { 'Content-Type': out.type, 'Cache-Control': out.cache || 'no-store' }); return res.end(out.raw); }
+    send(res, 200, out);
+  } catch (e) {
+    if (e instanceof HttpError) return send(res, e.status, { error: e.code, message: e.message });
+    console.error(e);
+    send(res, 500, { error: 'server_error' });
+  }
+});
+
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`Animal Network server on http://localhost:${PORT}${INVITE_CODE ? ' (invite code required)' : ''}`));
+}
+module.exports = { server, db };

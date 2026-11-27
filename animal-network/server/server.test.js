@@ -1,0 +1,88 @@
+// Run: node --test server/
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const os = require('node:os');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'an-'));
+process.env.DB_PATH = path.join(dir, 'test.db');
+process.env.INVITE_CODE = 'woof';
+const { server } = require('./server.js');
+
+let base;
+test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+test.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+async function api(method, p, body, token) {
+  const res = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json() };
+}
+const DAY = '2026-12-09';
+
+test('two coworkers become friends, play, trade gifts and share an event', async () => {
+  const h = await api('GET', '/api/health');
+  assert.equal(h.body.inviteRequired, true);
+
+  assert.equal((await api('POST', '/api/join', { inviteCode: 'nope', name: 'x', breed: 'gsd' })).status, 403);
+  const shakira = (await api('POST', '/api/join', { inviteCode: 'woof', name: '夏雨荷', nameEn: 'Shakira', breed: 'gsd', dept: '工程部', bday: '04-12' })).body;
+  const bella = (await api('POST', '/api/join', { inviteCode: 'woof', name: '贝拉', nameEn: 'Bella', breed: 'aussie', dept: '产品部', bday: '12-09' })).body;
+  assert.ok(shakira.token && bella.token);
+  assert.equal((await api('GET', '/api/sync?day=' + DAY)).status, 401);
+
+  // friend request then accept
+  assert.equal((await api('POST', '/api/friends/request', { to: bella.id }, shakira.token)).body.pending, true);
+  let sync = (await api('GET', '/api/sync?day=' + DAY, null, bella.token)).body;
+  assert.deepEqual(sync.incoming.map((r) => r.id), [shakira.id]);
+  assert.equal(sync.players.length, 2);
+  assert.equal((await api('POST', '/api/friends/accept', { from: shakira.id }, bella.token)).body.friends, true);
+
+  // play needs both in the same place today
+  assert.equal((await api('POST', '/api/play', { with: bella.id, day: DAY }, shakira.token)).status, 409);
+  await api('PUT', '/api/me/state', { day: DAY, loc: 'rainier', health: 90, happiness: 80, state: { coins: 1 } }, shakira.token);
+  await api('PUT', '/api/me/state', { day: DAY, loc: 'rainier', health: 70, happiness: 60, state: {} }, bella.token);
+  const play = await api('POST', '/api/play', { with: bella.id, day: DAY }, shakira.token);
+  assert.equal(play.status, 200); assert.equal(play.body.level, 18);
+  assert.equal((await api('POST', '/api/play', { with: shakira.id, day: DAY }, bella.token)).body.error, 'already_played');
+
+  // birthday gift counts extra and lands in the inbox
+  const gift = (await api('POST', '/api/gifts', { to: bella.id, item: 'frisbee', day: DAY }, shakira.token)).body;
+  assert.equal(gift.birthday, true); assert.equal(gift.level, 38);
+  sync = (await api('GET', '/api/sync?day=' + DAY, null, bella.token)).body;
+  assert.equal(sync.gifts.length, 1);
+  assert.equal((await api('POST', `/api/gifts/${sync.gifts[0].id}/claim`, null, bella.token)).body.item, 'frisbee');
+  assert.equal((await api('POST', `/api/gifts/${sync.gifts[0].id}/claim`, null, bella.token)).status, 404);
+
+  // shared event: host, RSVP, attend together
+  const ev = (await api('POST', '/api/events', { title: '雨天茶话会', date: DAY, loc: 'dogwood', invite: [bella.id] }, shakira.token)).body;
+  await api('POST', `/api/events/${ev.id}/rsvp`, { going: true }, bella.token);
+  sync = (await api('GET', '/api/sync?day=' + DAY, null, bella.token)).body;
+  const shared = sync.events.find((e) => e.id === ev.id);
+  assert.deepEqual(shared.going.sort(), [shakira.id, bella.id].sort());
+  await api('POST', `/api/events/${ev.id}/attend`, { day: DAY }, shakira.token);
+  const att = (await api('POST', `/api/events/${ev.id}/attend`, { day: DAY }, bella.token)).body;
+  assert.deepEqual(att.met, [shakira.id]);
+  sync = (await api('GET', '/api/sync?day=' + DAY, null, bella.token)).body;
+  assert.equal(sync.friends[0].level, 44);
+  assert.ok(sync.activity.some((a) => a.kind === 'gift'));
+
+  // whereabouts and saved game come back
+  const me = (await api('GET', '/api/me', null, shakira.token)).body;
+  assert.deepEqual(me.state, { coins: 1 });
+  assert.equal(sync.players.find((p) => p.id === shakira.id).loc, 'rainier');
+  // photos load without a token, so <img> tags work
+  await api('PUT', '/api/me', { photo: 'data:image/png;base64,iVBORw0KGgo=' }, shakira.token);
+  const photoUrl = (await api('GET', '/api/sync?day=' + DAY, null, bella.token)).body.players.find((p) => p.id === shakira.id).photo;
+  const img = await fetch(base + '/' + photoUrl);
+  assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
+});
+
+test('rejects bad input', async () => {
+  const p = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Rex', breed: 'gsd' })).body;
+  assert.equal((await api('POST', '/api/join', { inviteCode: 'woof', name: '', breed: 'gsd' })).status, 400);
+  assert.equal((await api('POST', '/api/join', { inviteCode: 'woof', name: 'a', breed: 'cat' })).status, 400);
+  assert.equal((await api('PUT', '/api/me', { photo: 'javascript:alert(1)' }, p.token)).status, 400);
+  assert.equal((await api('POST', '/api/gifts', { to: p.id, item: 'bone', day: DAY }, p.token)).status, 403);
+  assert.equal((await api('POST', '/api/events', { title: 'x', date: 'tomorrow', loc: 'dogwood' }, p.token)).status, 400);
+});

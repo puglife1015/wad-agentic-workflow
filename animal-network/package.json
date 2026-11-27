@@ -5,6 +5,8 @@
   "description": "Animal Network: a dog life sim set in Washington State, built for iOS.",
   "scripts": {
     "build": "node scripts/build-web.js",
+    "start": "node scripts/build-web.js && node server/server.js",
+    "test": "node --test server/server.test.js",
     "ios": "npm run build && npx cap sync ios && npx cap open ios"
   },
   "dependencies": {
@@ -13,5 +15,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "7.4.2"
+  },
+  "engines": {
+    "node": ">=22.5"
   }
 }

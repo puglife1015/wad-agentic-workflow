@@ -1130,8 +1130,9 @@ function renderOnboard(edit, draft) {
     <div id="onb-prev" style="justify-self:center"></div>
     <div class="photo-row"><label class="btn sm" for="onb-file">${T('上传狗狗照片', 'Upload a photo')}</label><input type="file" id="onb-file" accept="image/*"><button type="button" class="btn sm ghost" id="onb-nophoto">${T('用插画头像', 'Use a portrait instead')}</button></div>
     <form class="form" id="onbform">
-      ${EN() ? `<input type="hidden" id="onb-name" value="${esc(v.name)}">` : `<label>中文名<input type="text" id="onb-name" maxlength="16" value="${esc(v.name)}"></label>`}
-      <label>${T('英文名', 'Name')}<input type="text" id="onb-name-en" maxlength="24" value="${esc(v.nameEn)}"></label>
+      ${EN()
+        ? `<input type="hidden" id="onb-name" value="${esc(v.name)}"><label>Name<input type="text" id="onb-name-en" maxlength="24" value="${esc(v.nameEn)}"></label>`
+        : `<label>名字<input type="text" id="onb-name" maxlength="16" value="${esc(v.name)}"></label><input type="hidden" id="onb-name-en" value="${esc(v.nameEn)}">`}
       <label>${T('品种', 'Breed')}<select id="onb-breed">${Object.keys(BREEDS).map((k) => `<option value="${k}" ${k === v.breed ? 'selected' : ''}>${bn(k)}${BREEDS[k].herding ? T('（牧羊犬）', ' (herding)') : ''}</option>`).join('')}</select></label>
       <label>${T('Dogwood 部门', 'Team at Dogwood')}<select id="onb-dept">${DEPTS.map((x) => `<option value="${x}" ${x === v.dept ? 'selected' : ''}>${dept(x)}</option>`).join('')}</select></label>
       <label>${T('生日', 'Birthday')}<input type="date" id="onb-bday" value="${v.bday}"></label>
@@ -1154,9 +1155,11 @@ function renderOnboard(edit, draft) {
   $('#onb-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; shrinkPhoto(f, (url) => { photo = url; prev(); }); });
   $('#onbform').addEventListener('submit', (e) => {
     e.preventDefault();
-    const nameEn = $('#onb-name-en').value.trim();
+    let nameEn = $('#onb-name-en').value.trim();
     let name = $('#onb-name').value.trim();
-    if (EN() && nameEn !== (m.nameEn || '')) name = nameEn; // English players only type one name; a new one replaces the hidden Chinese name
+    // Each language asks for one name; a newly typed name also replaces the other language's hidden name.
+    if (EN() && nameEn !== (m.nameEn || '')) name = nameEn;
+    if (!EN() && name !== (m.name || '')) nameEn = name;
     if (!name && !nameEn) { toast(T('给自己起个名字吧', 'Give yourself a name')); return; }
     m.name = name || nameEn; m.nameEn = nameEn || name; m.breed = $('#onb-breed').value; m.dept = $('#onb-dept').value; m.photo = photo;
     const bd = $('#onb-bday').value; if (bd) m.bday = bd.slice(5);

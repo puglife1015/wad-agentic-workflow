@@ -112,6 +112,11 @@ main > * { flex-shrink: 0; }
 .hero .k { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #D9A065; }
 .hero h2 { font-size: 21px; color: #F2EADF; word-break: keep-all; }
 .hero p { margin: 0; font-size: 13px; color: #C9BDAE; }
+.hero.photo { aspect-ratio: 3 / 2; min-height: 0; max-width: 100%; }
+.hero.photo img { inset: 0; right: auto; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.hero.photo::after { background: linear-gradient(0deg, rgba(11,10,9,.94) 0%, rgba(11,10,9,.6) 32%, rgba(11,10,9,0) 58%); }
+.hero.photo .txt { max-width: 100%; padding: 16px 18px; }
+.hero.photo p { color: #E2D8CB; }
 
 /* Tab bar */
 nav.tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-block: 6px 8px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
@@ -404,7 +409,7 @@ const BREEDS = {
   schnauzer:{ name: '雪纳瑞', fur: '#7E8186', furL: '#9EA1A5', ear: 'fold', earC: '#5F6266', earIn: '#8E9196', muzzle: '#C9CACC', beard: '#DCDDDE', brows: '#DCDDDE' },
   dalmatian:{ name: '斑点狗', fur: '#EEECE7', furL: '#FFFFFF', ear: 'flop', earC: '#2B2B2B', spots: '#2B2B2B' }
 };
-const PHOTOS = { xia: 'img/xia.webp', bella: 'img/bella.webp', duo: 'img/duo.webp' };
+const PHOTOS = { xia: 'img/xia.webp', bella: 'img/bella.webp', duo: 'img/duo.webp', park: 'img/park.webp' };
 let svgSeq = 0;
 const mir = (d) => { let i = 0; return d.replace(/-?\d+(\.\d+)?/g, (n) => (i++ % 2 === 0 ? String(+(100 - n).toFixed(1)) : n)); };
 const pair = (d, fill, extra) => `<path d="${d}" fill="${fill}"${extra || ''}/><path d="${mir(d)}" fill="${fill}"${extra || ''}/>`;
@@ -914,7 +919,9 @@ function renderMap() {
     </div>`;
 }
 
-const heroHTML = (k, h, t) => `<div class="hero"><img src="${PHOTOS.duo}" alt="${T('德国牧羊犬夏雨荷和澳大利亚牧羊犬贝拉', 'German Shepherd Shakira and Australian Shepherd Bella')}"><div class="txt"><span class="k">${k}</span><h2>${h}</h2><p>${t}</p></div></div>`;
+const heroHTML = (k, h, t, park) => park
+  ? `<div class="hero photo"><img src="${PHOTOS.park}" alt="${T('夏雨荷、贝拉和朋友们在狗狗乐园晒太阳', 'Shakira, Bella and friends in the sun at the dog park')}"><div class="txt"><span class="k">${k}</span><h2>${h}</h2><p>${t}</p></div></div>`
+  : `<div class="hero"><img src="${PHOTOS.duo}" alt="${T('德国牧羊犬夏雨荷和澳大利亚牧羊犬贝拉', 'German Shepherd Shakira and Australian Shepherd Bella')}"><div class="txt"><span class="k">${k}</span><h2>${h}</h2><p>${t}</p></div></div>`;
 
 /* ---------- friends tab ---------- */
 function hearts(v) { const n = Math.round((v || 0) / 20); return `<span class="hearts" aria-label="${T('好感', 'Friendship')} ${v || 0}">${'♥'.repeat(n)}<b>${'♥'.repeat(5 - n)}</b></span>`; }
@@ -1114,7 +1121,7 @@ function renderOnboard(edit, draft) {
   const v = draft || { name: m.name, nameEn: m.nameEn || '', breed: m.breed, dept: m.dept, bio: m.bio || '', bday: (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12', photo: m.photo || null };
   let photo = v.photo;
   $('#layer').innerHTML = `<div class="onb" id="onb" role="dialog" aria-modal="true" aria-labelledby="onb-t"><div class="onb-in">
-    ${edit ? '' : heroHTML('Animal Network', T('欢迎入职 Dogwood', 'Welcome to Dogwood'), T('夏雨荷和贝拉已经在西雅图等你了。', 'Shakira and Bella are waiting for you in Seattle.'))}
+    ${edit ? '' : heroHTML('Animal Network', T('欢迎入职 Dogwood', 'Welcome to Dogwood'), T('夏雨荷、贝拉和朋友们已经在西雅图等你了。', 'Shakira, Bella and friends are waiting for you in Seattle.'), true)}
     <div class="eyebrow">${edit ? T('我的资料', 'My profile') : T('新手必做', 'Required first step')}</div>
     <h1 id="onb-t">${edit ? 'Edit Animal Profile' : 'Create Animal Profile'}</h1>
     ${edit ? '' : `<p class="muted" style="margin:0">${T('欢迎入职 Dogwood！先介绍一下你自己，完成后奖励 100 金币。', 'Welcome aboard! Introduce yourself and earn 100 coins.')}</p>`}

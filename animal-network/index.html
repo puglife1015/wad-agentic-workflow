@@ -1,10 +1,10 @@
-<title>Dogwood 狗狗生活</title>
+<title>Animal Network</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Dogwood">
+<meta name="apple-mobile-web-app-title" content="Animal Network">
 <meta name="theme-color" content="#1F5C4A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
@@ -68,7 +68,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .top { background: var(--surface); border-bottom: 1px solid var(--line); padding-block: 10px 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .top-row { display: flex; align-items: center; gap: 10px; }
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-.brand h1 { font-size: 20px; color: var(--evergreen); letter-spacing: .2px; }
+.brand h1 { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--evergreen); letter-spacing: .2px; }
 .brand .date { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chip.coin { background: var(--gold-soft); color: var(--gold); }
@@ -142,7 +142,7 @@ input[type="text"], input[type="search"], input[type="date"], select { width: 10
 .ava.me { box-shadow: inset 0 0 0 3px var(--blossom); }
 
 /* Friends */
-.list { display: grid; gap: 8px; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .dog-card { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 16px; padding: 10px 12px; box-shadow: var(--shadow); }
 .dog-card .name { font-weight: 800; font-size: 15px; }
 .dog-card .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -238,7 +238,7 @@ input[type="text"], input[type="search"], input[type="date"], select { width: 10
 
 /* ---------- utilities ---------- */
 const START = '2026-11-27';
-const SAVE_KEY = 'dogwood-save-v1';
+const SAVE_KEY = 'animal-network-save-v1';
 const $ = (s) => document.querySelector(s);
 const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -327,11 +327,12 @@ const PEAKS = [[-121.81,48.78],[-121.76,46.85],[-122.19,46.19],[-121.49,46.2],[-
 
 const RAIN_ACT = true;
 const LOCS = {
-  dogwood: { name: 'Dogwood', sub: '西雅图 · 家', lon: -122.33, lat: 47.61, travel: 0, desc: '全华盛顿州最爱下雨、也最爱狗的城市。110 只狗狗住在这里。', acts: [
+  dogwood: { name: '西雅图', sub: 'Seattle · 家和 Dogwood 公司', lon: -122.33, lat: 47.61, travel: 0, desc: 'Dogwood 公司的总部在这里。110 只狗狗都在 Dogwood 上班，下班后住在西雅图各个街区。', acts: [
+    { id: 'work', t: '去 Dogwood 上班', d: '工作日打卡，日薪 60 金币', e: 35, c: 60, p: -2, once: true, weekday: true },
     { id: 'walk', t: '绿湖公园散步', d: '绕湖一圈 4.5 公里', e: 10, h: 4, p: 6, out: RAIN_ACT },
     { id: 'run', t: '发现公园越野跑', d: '穿过树林跑到灯塔', e: 20, h: 9, p: 4, out: RAIN_ACT },
     { id: 'cafe', t: '国会山咖啡馆', d: '点一杯 Puppuccino 奶泡', e: 5, c: -8, p: 9 },
-    { id: 'fish', t: '派克市场守鱼摊', d: '打工：帮老板看着三文鱼', e: 30, c: 45, p: -3, once: true },
+    { id: 'fish', t: '派克市场守鱼摊', d: '兼职：帮老板看着三文鱼', e: 30, c: 45, p: -3, once: true },
     { id: 'needle', t: '太空针观景台', d: '在 184 米高处看雷尼尔山', e: 10, c: -15, p: 10, once: true },
     { id: 'vet', t: '大学区宠物医院', d: '全身体检和打疫苗', e: 10, c: -60, h: 25, once: true }
   ]},
@@ -359,7 +360,7 @@ const LOCS = {
   yakima: { name: '亚基马', sub: 'Yakima', lon: -120.5, lat: 46.6, travel: 35, desc: '阳光充足的山谷，牧场很大。牧羊犬在这里最吃香。', acts: [
     { id: 'herd', t: '牧场赶羊', d: '打工：牧羊犬品种额外 +35 金币', e: 40, c: 55, p: 6, once: true, herd: 35 }
   ]},
-  rainier: { name: '雷尼尔山', sub: 'Mount Rainier', lon: -121.76, lat: 46.85, travel: 30, desc: '4392 米的雪山，天晴时在 Dogwood 就能看见它。', acts: [
+  rainier: { name: '雷尼尔山', sub: 'Mount Rainier', lon: -121.76, lat: 46.85, travel: 30, desc: '4392 米的雪山，天晴时在西雅图就能看见它。', acts: [
     { id: 'paradise', t: '天堂草甸徒步', d: '雪地里留下一串爪印', e: 40, h: 15, p: 12, once: true }
   ]},
   longbeach: { name: '长滩半岛', sub: 'Long Beach', lon: -124.05, lat: 46.4, travel: 40, desc: '45 公里长的沙滩，可以一直跑到累。', acts: [
@@ -372,6 +373,7 @@ const LOCS = {
     { id: 'nap', t: '葡萄园里午睡', d: '睡醒体力恢复一点', e: -15, p: 6, once: true }
   ]}
 };
+const DEPTS = ['工程部', '产品部', '设计部', '市场部', '销售部', '客服部', '人事部', '财务部', '后勤部'];
 const DISTRICTS = ['绿湖', '巴拉德', '弗里蒙特', '国会山', '大学区', '女王安妮', '西西雅图', '哥伦比亚城', '沃灵福德', '贝尔敦'];
 
 /* ---------- items ---------- */
@@ -397,14 +399,14 @@ function genDogs() {
   const keys = Object.keys(BREEDS);
   const favs = Object.keys(ITEMS).filter((k) => ITEMS[k].type !== 'gear');
   const pick = (a) => a[Math.floor(r() * a.length)];
-  const dogs = [{ id: 1, name: '杰夫', en: 'Jeff', breed: 'aussie', home: '巴拉德', trait: '精力旺盛', fav: 'frisbee', bday: '12-09' }];
+  const dogs = [{ id: 1, name: '杰夫', en: 'Jeff', breed: 'aussie', home: '巴拉德', dept: '产品部', trait: '精力旺盛', fav: 'frisbee', bday: '12-09' }];
   const used = new Set(['杰夫']);
   for (let i = 0; dogs.length < NPC_COUNT; i++) {
     let name = NAMES[i % NAMES.length];
     if (used.has(name)) name += (Math.floor(i / NAMES.length) + 1);
     used.add(name);
     const m = 1 + Math.floor(r() * 12), d = 1 + Math.floor(r() * 28);
-    dogs.push({ id: dogs.length + 1, name, breed: pick(keys.filter((k) => k !== 'gsd' || r() < .4)), home: pick(DISTRICTS), trait: pick(TRAITS), fav: pick(favs), bday: String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') });
+    dogs.push({ id: dogs.length + 1, name, breed: pick(keys.filter((k) => k !== 'gsd' || r() < .4)), home: pick(DISTRICTS), dept: pick(DEPTS), trait: pick(TRAITS), fav: pick(favs), bday: String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') });
   }
   return dogs;
 }
@@ -429,9 +431,11 @@ const FIXED = [
   { date: '2026-12-05', title: '莱文沃斯圣诞点灯节', loc: 'leavenworth', p: 18, fest: true, d: '整个小镇一起亮灯' },
   { date: '2026-12-06', title: '莱文沃斯圣诞点灯节', loc: 'leavenworth', p: 18, fest: true, d: '第二晚，人少一点' },
   { date: '2026-12-12', title: '圣胡安冬季观鲸团', loc: 'sanjuan', fee: 15, p: 16, d: '团体票便宜，坐同一条船' },
-  { date: '2026-12-19', title: 'Dogwood 圣诞毛衣游行', loc: 'dogwood', p: 14, fest: true, d: '从派克市场走到太空针' },
+  { date: '2026-12-18', title: 'Dogwood 年终派对', loc: 'dogwood', p: 18, fest: true, bond: 5, d: '全公司 110 只狗狗都会来' },
+  { date: '2026-12-19', title: '西雅图圣诞毛衣游行', loc: 'dogwood', p: 14, fest: true, d: '从派克市场走到太空针' },
   { date: '2026-12-24', title: '太空针平安夜派对', loc: 'dogwood', fee: 10, p: 15, fest: true, d: '有狗狗专属蛋糕' },
   { date: '2026-12-31', title: '跨年毯子派对', loc: 'dogwood', p: 12, h: 2, d: '一起躲烟花声，盖毯子看电影' },
+  { date: '2027-01-04', title: 'Dogwood 新年开工会', loc: 'dogwood', p: 8, bond: 3, d: '新一年的目标：多吃少掉毛' },
   { date: '2027-01-09', title: '雷尼尔雪地徒步团', loc: 'rainier', p: 14, h: 16, d: '向导带队，记得早点出发' },
   { date: '2027-01-16', title: '斯波坎冰雪嘉年华', loc: 'spokane', p: 15, d: '冰雕和雪地拔河' },
   { date: '2027-02-14', title: '情人节狗饼干交换会', loc: 'dogwood', p: 12, d: '带上饼干交新朋友', bond: 4 }
@@ -439,6 +443,7 @@ const FIXED = [
 function eventsOn(day) {
   const out = [];
   const dow = toDate(day).getDay();
+  if (dow === 5) out.push({ id: 'tea-' + day, date: day, title: 'Dogwood 周五下午茶', loc: 'dogwood', p: 8, bond: 2, d: '公司茶水间，各部门同事都来', weekly: true });
   if (dow === 6) out.push({ id: 'gl-' + day, date: day, title: '绿湖狗狗聚会', loc: 'dogwood', p: 12, h: 3, bond: 3, d: '每周六上午 10 点，湖边草坪', weekly: true });
   if (dow === 3) out.push({ id: 'pk-' + day, date: day, title: '派克市场领养日志愿', loc: 'dogwood', p: 10, bond: 1, d: '陪等待领养的小狗玩一下午', weekly: true });
   FIXED.forEach((f, i) => { if (f.date === day) out.push(Object.assign({ id: 'fx' + i }, f)); });
@@ -452,9 +457,9 @@ function eventsOn(day) {
 function newGame() {
   return {
     v: 1, day: START, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: START.slice(0, 7), calSel: START,
-    me: { name: '阿德', breed: 'gsd', coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
+    me: { name: '阿德', breed: 'gsd', dept: '工程部', coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
     custom: [], joined: {}, attended: {}, seq: 1,
-    ledger: [{ day: START, desc: '搬到 Dogwood 的安家费', amt: 300 }],
+    ledger: [{ day: START, desc: '入职 Dogwood 的安家费', amt: 300 }],
     hist: [{ day: START, c: 300, h: 80, p: 75 }]
   };
 }
@@ -504,8 +509,7 @@ function meter(label, v, color) { return `<div class="meter"><div class="lab"><s
 function renderTop() {
   const m = state.me, w = weather(state.day);
   $('#top').innerHTML = `<div class="top-row">
-      <div class="brand">${flower(28)}<div style="min-width:0"><h1>Dogwood</h1><div class="date">${cnDate(state.day)} · 在${LOCS[m.loc].name}</div></div></div>
-      <span class="chip wx" title="今日天气">${w.i} ${w.t}°</span>
+      <div class="brand">${flower(28)}<div style="min-width:0"><h1>Animal Network</h1><div class="date">${cnDate(state.day)} · ${w.i} ${w.t}° · 在${LOCS[m.loc].name}</div></div></div>
       <span class="chip coin${m.coins < 0 ? ' neg' : ''}">🪙 ${m.coins}</span>
       <button class="sleep-btn" data-act="sleep">睡觉 ›</button>
     </div>
@@ -552,10 +556,11 @@ function renderMap() {
   const isHere = m.loc === sel;
   const acts = L.acts.map((a) => {
     const used = a.once && m.used[sel + a.id];
+    const closed = a.weekday && [0, 6].includes(toDate(state.day).getDay());
     const herd = a.herd && BREEDS[m.breed].herding;
     const fx = { c: a.c ? a.c + (herd ? a.herd : 0) : 0, h: a.h, p: a.p, e: a.e };
-    return `<div class="act"><div class="grow"><div class="t">${a.t}${a.out ? ' <span class="tag">户外</span>' : ''}${a.c > 0 ? ' <span class="tag gold">打工</span>' : ''}</div><div class="d">${a.d}</div>${fxLine(fx)}</div>
-      <button class="btn sm" data-act="do" data-v="${a.id}" ${!isHere || used ? 'disabled' : ''}>${used ? '今天做过了' : '去做'}</button></div>`;
+    return `<div class="act"><div class="grow"><div class="t">${a.t}${a.out ? ' <span class="tag">户外</span>' : ''}${a.weekday ? ' <span class="tag gold">上班</span>' : a.c > 0 ? ' <span class="tag gold">兼职</span>' : ''}</div><div class="d">${a.d}</div>${fxLine(fx)}</div>
+      <button class="btn sm" data-act="do" data-v="${a.id}" ${!isHere || used || closed ? 'disabled' : ''}>${closed ? '周末休息' : used ? (a.weekday ? '今天打过卡' : '今天做过了') : '去做'}</button></div>`;
   }).join('');
   const todayEv = eventsOn(state.day).filter((e) => e.loc === sel && !e.sale);
   $('#main').innerHTML = `
@@ -575,7 +580,7 @@ function renderMap() {
         <text x="395" y="338" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">俄勒冈</text>
         ${pins}${meMark}
       </svg>
-      <div class="map-cap"><span>华盛顿州 · 点地点查看</span><span>出门要花路费和 15 体力</span></div>
+      <div class="map-cap"><span>华盛顿州 · Dogwood 总部在西雅图</span><span>出门要花路费和 15 体力</span></div>
     </div>
     <div class="card">
       <div class="loc-head"><div class="grow"><h2>${L.name}</h2><div class="muted" style="font-size:13px">${L.sub}</div></div>
@@ -597,20 +602,20 @@ function renderFriends() {
   const m = state.me;
   const q = state.q.trim().toLowerCase();
   let list = DOGS.filter((d) => state.fview === 'all' || m.friends[d.id]);
-  if (q) list = list.filter((d) => (d.name + d.en + BREEDS[d.breed].name + d.home).toLowerCase().includes(q));
+  if (q) list = list.filter((d) => (d.name + d.en + BREEDS[d.breed].name + d.home + d.dept).toLowerCase().includes(q));
   list.sort((a, b) => (m.friends[b.id] || -1) - (m.friends[a.id] || -1) || a.id - b.id);
   const nf = Object.keys(m.friends).length;
   $('#main').innerHTML = `
-    <div class="section-title"><h2>朋友</h2><small>Dogwood 共 ${DOGS.length + 1} 位居民</small></div>
-    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">我的朋友 ${nf}</button><button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">全部居民 ${DOGS.length}</button></div>
-    <input id="fq" type="search" placeholder="搜名字、品种或街区，比如 柯基 / 巴拉德" value="${esc(state.q)}" aria-label="搜索狗狗">
+    <div class="section-title"><h2>朋友</h2><small>Dogwood 公司共 ${DOGS.length + 1} 位同事</small></div>
+    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">我的朋友 ${nf}</button><button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">全部同事 ${DOGS.length}</button></div>
+    <input id="fq" type="search" placeholder="搜名字、品种、部门或街区，比如 柯基 / 设计部" value="${esc(state.q)}" aria-label="搜索狗狗">
     <div class="list">${list.length ? list.map((d) => {
       const f = m.friends[d.id];
       const where = dogWhere(d, state.day);
       return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="查看${esc(d.name)}">${ava(d.breed, 52, d.id)}</button>
-        <div class="grow"><div class="name">${esc(d.name)} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${BREEDS[d.breed].name} · ${d.home}${where !== 'dogwood' ? ` · 今天在${LOCS[where].name}` : ''}</div></div>
+        <div class="grow"><div class="name">${esc(d.name)} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${BREEDS[d.breed].name} · ${d.dept} · 住${d.home}${where !== 'dogwood' ? ` · 今天在${LOCS[where].name}` : ''}</div></div>
         <div class="btns">${f !== undefined ? `<button class="btn sm ghost" data-act="play" data-v="${d.id}">一起玩</button><button class="btn sm pink" data-act="gift" data-v="${d.id}">送礼</button>` : `<button class="btn sm" data-act="add" data-v="${d.id}">加好友</button>`}</div></div>`;
-    }).join('') : `<div class="empty">${state.fview === 'mine' && !q ? '还没有朋友，去「全部居民」里认识一下吧。' : '没找到这只狗狗。'}</div>`}</div>`;
+    }).join('') : `<div class="empty">${state.fview === 'mine' && !q ? '还没有朋友，去「全部同事」里认识一下吧。' : '没找到这只狗狗。'}</div>`}</div>`;
   const fq = $('#fq');
   fq.addEventListener('input', () => { state.q = fq.value; const pos = fq.selectionStart; renderFriends(); const n = $('#fq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} });
 }
@@ -705,7 +710,7 @@ function renderStats() {
   const days = Math.round((toDate(state.day) - toDate(START)) / 864e5) + 1;
   const mood = m.happiness >= 80 ? '超级开心' : m.happiness >= 55 ? '心情不错' : m.happiness >= 30 ? '有点闷闷不乐' : '很难过，需要朋友';
   $('#main').innerHTML = `
-    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(m.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[m.breed].name} · 住在 Dogwood 第 ${days} 天</div><div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">编辑</button></div>
+    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(m.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[m.breed].name} · Dogwood ${esc(m.dept || '工程部')} · 入职第 ${days} 天</div><div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">编辑</button></div>
     <div class="section-title"><h2>指数</h2><small>最近 14 天</small></div>
     <div class="stat-grid">
       <div class="stat"><span class="k">财务</span><span class="v" style="color:${m.coins < 0 ? 'var(--danger)' : 'var(--gold)'}">${m.coins}</span>${spark('c', 'var(--gold)')}<span class="s">金币</span></div>
@@ -721,8 +726,9 @@ function renderStats() {
     <div class="card"><div class="section-title"><h2>生活小贴士</h2></div>
       <ul class="tips" style="margin-top:8px">
         <li>每天要吃一次饭，不然健康 -8。</li>
-        <li>每周一交 90 金币狗屋房租。去派克市场、苹果园或亚基马牧场打工赚钱。</li>
-        <li>Dogwood 冬天常下雨，没穿雨衣做户外活动会被淋湿，幸福会降。</li>
+        <li>工作日去 Dogwood 上班，日薪 60 金币。周末可以去派克市场、苹果园或亚基马牧场兼职。</li>
+        <li>每周一交 90 金币狗屋房租。</li>
+        <li>西雅图冬天常下雨，没穿雨衣做户外活动会被淋湿，幸福会降。</li>
         <li>报名的活动没去会扣幸福，朋友生日记得送礼物。</li>
         <li>在外地过夜要付 35 金币住宿费。</li>
       </ul></div>
@@ -755,6 +761,7 @@ const ACT = {
   do(d) {
     const m = state.me, a = LOCS[m.loc].acts.find((x) => x.id === d.v); if (!a) return;
     if (a.once && m.used[m.loc + a.id]) return;
+    if (a.weekday && [0, 6].includes(toDate(state.day).getDay())) { toast('今天是周末，公司不开门'); return; }
     if (!needEnergy(a.e)) return;
     let c = a.c || 0; if (a.herd && BREEDS[m.breed].herding) c += a.herd;
     if (c < 0 && m.coins < -c) { toast('金币不够'); return; }
@@ -765,7 +772,7 @@ const ACT = {
       if (m.gear.raincoat) { fx.p = (fx.p || 0) + 2; msg = '穿着黄雨衣踩水坑，开心！'; }
       else { fx.p = -3; msg = '没穿雨衣，淋成了落汤狗…幸福 -3'; }
     }
-    if (c) money(c, (c > 0 ? '打工：' : '') + a.t);
+    if (c) money(c, a.weekday ? 'Dogwood 日薪' : (c > 0 ? '兼职：' : '') + a.t);
     if (a.meal) m.ate = true;
     apply(fx);
     if (a.once) m.used[m.loc + a.id] = true;
@@ -775,7 +782,7 @@ const ACT = {
   dog(d) {
     const dg = dogById(d.v), m = state.me, f = m.friends[dg.id];
     const where = dogWhere(dg, state.day);
-    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dg.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[dg.breed].name} · 住在${dg.home}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">好感 ${f}</span>` : ''}</div></div>
+    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dg.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[dg.breed].name} · Dogwood ${dg.dept} · 住在${dg.home}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">好感 ${f}</span>` : ''}</div></div>
       <div class="fx"><span class="e">性格：${dg.trait}</span><span class="p">最爱：${ITEMS[dg.fav].ico} ${ITEMS[dg.fav].n}</span><span class="c">生日 ${+dg.bday.slice(0, 2)}月${+dg.bday.slice(3)}日</span></div>
       <div class="muted" style="font-size:13px">今天在${LOCS[where].name}${where === state.me.loc ? '，就在你附近' : ''}。</div>
       <div class="row">${f !== undefined ? `<button class="btn" data-act="play" data-v="${dg.id}">一起玩</button><button class="btn pink" data-act="gift" data-v="${dg.id}">送礼</button>` : `<button class="btn" data-act="add" data-v="${dg.id}">加好友</button>`}<button class="btn ghost" data-act="close">关闭</button></div>`);
@@ -873,13 +880,14 @@ const ACT = {
     sheet(`<h2>编辑我的狗狗</h2><form class="form" id="meform">
       <div style="justify-self:center" id="me-prev">${ava(m.breed, 96, 'me', true)}</div>
       <label>名字<input type="text" id="me-name" maxlength="12" value="${esc(m.name)}"></label>
+      <label>部门<select id="me-dept">${DEPTS.map((x) => `<option ${x === (m.dept || '工程部') ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label>品种<select id="me-breed">${Object.entries(BREEDS).map(([k, b]) => `<option value="${k}" ${k === m.breed ? 'selected' : ''}>${b.name}${b.herding ? '（牧羊犬）' : ''}</option>`).join('')}</select></label>
       <div class="row"><button class="btn" type="submit">保存</button><button class="btn ghost" type="button" data-act="close">取消</button></div></form>`);
     $('#me-breed').addEventListener('change', (e) => { $('#me-prev').innerHTML = ava(e.target.value, 96, 'me', true); });
-    $('#meform').addEventListener('submit', (e) => { e.preventDefault(); m.name = $('#me-name').value.trim() || m.name; m.breed = $('#me-breed').value; closeSheet(); toast('保存好了'); render(); });
+    $('#meform').addEventListener('submit', (e) => { e.preventDefault(); m.name = $('#me-name').value.trim() || m.name; m.breed = $('#me-breed').value; m.dept = $('#me-dept').value; closeSheet(); toast('保存好了'); render(); });
   },
   reset() { sheet(`<h2>重新开始？</h2><p class="muted" style="margin:0">金币、朋友、物品和活动都会清空，回到 2026 年 11 月 27 日。</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">确定重来</button><button class="btn ghost" data-act="close">取消</button></div>`); },
-  doreset() { state = newGame(); closeSheet(); render(); toast('欢迎来到 Dogwood'); },
+  doreset() { state = newGame(); closeSheet(); render(); toast('欢迎入职 Dogwood'); },
   close() { closeSheet(); },
   sleep() {
     const m = state.me, notes = [];

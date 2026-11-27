@@ -232,7 +232,7 @@ input[type="text"], input[type="search"], input[type="date"], select { width: 10
 /* Stats */
 .profile { display: flex; gap: 14px; align-items: center; }
 .profile h2 { font-size: 23px; }
-.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stat { background: var(--surface); border-radius: 15px; padding: 12px; box-shadow: var(--shadow); display: grid; gap: 4px; }
 .stat .k { font-size: 11px; color: var(--muted); font-weight: 800; letter-spacing: .08em; }
 .stat .v { font-family: var(--font-display); font-size: 27px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -685,7 +685,7 @@ function newGame() {
   const d0 = today();
   return {
     v: 1, day: d0, joinDay: d0, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: d0.slice(0, 7), calSel: d0,
-    me: { name: '', nameEn: '', lang: landingLang || defaultLang(), breed: 'gsd', photo: null, company: 'Dogwood', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
+    me: { name: '', nameEn: '', lang: landingLang || defaultLang(), breed: 'gsd', photo: null, company: 'Dogwood', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 800, energyScale: 1000, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
     custom: [], joined: {}, attended: {}, seq: 1, auth: null,
     ledger: [{ day: d0, desc: ['入职 Dogwood 的安家费', 'Dogwood signing bonus'], amt: 300 }],
     hist: [{ day: d0, c: 300, h: 80, p: 75 }]
@@ -735,11 +735,13 @@ function money(amt, zh, en) {
   state.ledger.unshift({ day: state.day, desc: [zh, en || zh], amt });
   if (state.ledger.length > 120) state.ledger.length = 120;
 }
+const ECOST = 10; // action costs are written in tens of energy points
+const maxE = () => Math.max(50, Math.min(1000, Math.round((state.me.health || 0) * 10)));
 function apply(fx) {
   const m = state.me;
   if (fx.h) m.health = clamp(m.health + fx.h);
   if (fx.p) m.happiness = clamp(m.happiness + fx.p);
-  if (fx.e) m.energy = clamp(m.energy - fx.e);
+  if (fx.e) m.energy = Math.max(0, Math.min(maxE(), m.energy - fx.e * ECOST));
 }
 const sg = (n) => (n > 0 ? '+' : '') + n;
 function fxLine(o) {
@@ -748,7 +750,7 @@ function fxLine(o) {
   if (o.fee) s.push(`<span class="c">-${o.fee} ${T('金币', 'coins')}</span>`);
   if (o.h) s.push(`<span class="h">${T('健康', 'Health')} ${sg(o.h)}</span>`);
   if (o.p) s.push(`<span class="p">${T('幸福', 'Happiness')} ${sg(o.p)}</span>`);
-  if (o.e) s.push(`<span class="e">${T('体力', 'Energy')} ${o.e > 0 ? '-' + o.e : '+' + (-o.e)}</span>`);
+  if (o.e) s.push(`<span class="e">${T('体力', 'Energy')} ${o.e > 0 ? '-' + o.e * ECOST : '+' + (-o.e * ECOST)}</span>`);
   return `<div class="fx">${s.join('')}</div>`;
 }
 
@@ -863,7 +865,7 @@ function sheet(html) { $('#layer').innerHTML = `<div class="sheet-bg" data-act="
 function closeSheet() { if ($('#landing') || ($('#onb') && state && !state.me.profileDone)) return; $('#layer').innerHTML = ''; }
 
 /* ---------- header ---------- */
-function meter(label, v, color) { return `<div class="meter"><div class="lab"><span>${label}</span><span>${v}</span></div><div class="bar"><i style="width:${v}%;background:${color}"></i></div></div>`; }
+function meter(label, v, color, pct) { return `<div class="meter"><div class="lab"><span>${label}</span><span>${v}</span></div><div class="bar"><i style="width:${pct === undefined ? v : pct}%;background:${color}"></i></div></div>`; }
 function renderTop() {
   const m = state.me, w = weather(state.day);
   $('#top').innerHTML = `<div class="top-row">
@@ -871,7 +873,7 @@ function renderTop() {
       <span class="chip coin${m.coins < 0 ? ' neg' : ''}">${COIN}${m.coins}</span>
       <button class="bell" data-act="inbox" aria-label="${T('消息', 'Inbox')}${inboxCount() ? ' ' + inboxCount() : ''}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>${inboxCount() ? `<b>${inboxCount()}</b>` : ''}${NET.online && state.auth ? '<i class="live" title="online"></i>' : ''}</button>
     </div>
-    <div class="meters">${meter(T('健康', 'Health'), m.health, 'var(--health)')}${meter(T('幸福', 'Happiness'), m.happiness, 'var(--happy)')}${meter(T('体力', 'Energy'), m.energy, 'var(--energy)')}</div>`;
+    <div class="meters">${meter(T('健康', 'Health'), m.health, 'var(--health)')}${meter(T('幸福', 'Happiness'), m.happiness, 'var(--happy)')}${meter(T('体力', 'Energy'), `${m.energy}/${maxE()}`, 'var(--energy)', Math.round(m.energy / maxE() * 100))}</div>`;
 }
 function flower(s) {
   return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true">${[0, 90, 180, 270].map((a) => `<path d="M20 20 C13 15 13 5 20 3 C27 5 27 15 20 20 Z" transform="rotate(${a + 45} 20 20)" fill="#F2EADF" stroke="#9C5F27" stroke-width="1.6"/>`).join('')}<circle cx="20" cy="20" r="4" fill="#3A5636"/></svg>`;
@@ -1086,7 +1088,7 @@ function findEvent(id, date) { return eventsOn(date || state.day).find((e) => e.
 function spark(key, color) {
   const h = state.hist.slice(-14);
   if (h.length < 2) return `<svg viewBox="0 0 100 36"><line x1="0" y1="30" x2="100" y2="30" stroke="var(--line)"/></svg>`;
-  const vals = h.map((x) => x[key]);
+  const vals = h.map((x) => (x[key] !== undefined ? x[key] : key === 'e' ? Math.round((x.h || 0) * 10) : 0));
   const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
   const P = vals.map((v, i) => [i / (vals.length - 1) * 96 + 2, 32 - (v - lo) / span * 26]);
   const line = P.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
@@ -1113,6 +1115,7 @@ function renderStats() {
       <div class="stat"><span class="k">${T('财务', 'MONEY')}</span><span class="v" style="color:${m.coins < 0 ? 'var(--danger)' : 'var(--gold)'}">${m.coins}</span>${spark('c', 'var(--gold)')}<span class="s">${T('金币', 'coins')}</span></div>
       <div class="stat"><span class="k">${T('健康', 'HEALTH')}</span><span class="v" style="color:var(--health)">${m.health}</span>${spark('h', 'var(--health)')}<span class="s">${T('满分 100', 'out of 100')}</span></div>
       <div class="stat"><span class="k">${T('幸福', 'HAPPINESS')}</span><span class="v" style="color:var(--happy)">${m.happiness}</span>${spark('p', 'var(--happy)')}<span class="s">${T('满分 100', 'out of 100')}</span></div>
+      <div class="stat"><span class="k">${T('体力', 'ENERGY')}</span><span class="v" style="color:var(--energy)">${m.energy}<small style="font-size:15px;color:var(--muted)"> / ${maxE()}</small></span>${spark('e', 'var(--energy)')}<span class="s">${T('上限 = 健康 × 10，每天回满', 'Cap = health × 10, refills daily')}</span></div>
     </div>
     <div class="card">
       <div class="section-title"><h2>${T('财务', 'Money')}</h2><small>${T('近 7 天', 'Last 7 days')}</small></div>
@@ -1122,6 +1125,7 @@ function renderStats() {
     </div>
     <div class="card"><div class="section-title"><h2>${T('生活小贴士', 'Tips')}</h2></div>
       <ul class="tips" style="margin-top:8px">${(EN() ? [
+        'Energy decides how much you can do each day. It refills daily up to health × 10 (max 1000), so staying healthy lets you do more.',
         'Eat once a day, or lose 8 health.',
         'Work at Dogwood on weekdays for 60 coins a day. On weekends, pick up side gigs at Pike Place, the Wenatchee orchards or a Yakima ranch.',
         'Rent is 90 coins every Monday.',
@@ -1129,6 +1133,7 @@ function renderStats() {
         'Skipping an event you signed up for costs happiness. Bring friends a gift on their birthday.',
         'Staying overnight outside Seattle costs 35 coins.'
       ] : [
+        '体力决定每天能做多少事。每天会回满，上限是健康 × 10（最多 1000），所以保持健康就能做更多事。',
         '每天要吃一次饭，不然健康 -8。',
         '工作日去 Dogwood 上班，日薪 60 金币。周末可以去派克市场、苹果园或亚基马牧场兼职。',
         '每周一交 90 金币狗屋房租。',
@@ -1231,7 +1236,7 @@ const TITLES = {
   friends: () => [T('朋友', 'Friends'), T('Dogwood 的同事们', 'Your Dogwood coworkers')],
   items: () => [T('物品', 'Items'), T('背包和宠物店', 'Backpack and pet shop')],
   cal: () => [T('活动', 'Events'), T('日历和报名', 'Calendar and sign-ups')],
-  stats: () => [T('我的', 'Me'), T('财务、健康和幸福', 'Money, health and happiness')]
+  stats: () => [T('我的', 'Me'), T('财务、健康、幸福和体力', 'Money, health, happiness and energy')]
 };
 function largeTitle() {
   const [h, sub] = TITLES[state.tab]();
@@ -1280,7 +1285,7 @@ function endOfDay(notes) {
   Object.keys(m.friends).forEach((id) => {
     if (m.friends[id] >= 50 && r() < 0.08) { const keys = ['bone', 'kibble', 'ball', 'salmon', 'squirrel']; const k = keys[Math.floor(r() * keys.length)]; m.inv[k] = (m.inv[k] || 0) + 1; notes.push(T(`${dogById(id).name}送来了${iname(k)}`, `${dn(dogById(id))} sent you a ${iname(k).toLowerCase()}`)); }
   });
-  m.energy = 100; m.ate = false; m.used = {};
+  m.energy = maxE(); m.ate = false; m.used = {};
 }
 // The game day follows the real calendar. When the date changes, settle the days that passed and say good morning.
 function catchUp(show) {
@@ -1294,7 +1299,7 @@ function catchUp(show) {
   if (m.coins < 0) { m.happiness = clamp(m.happiness - 5); notes.push(T('欠钱了，有点焦虑', 'In debt and a little anxious')); }
   if (m.health <= 0) { m.health = 50; money(-100, '紧急送医', 'Emergency vet visit'); notes.push(T('身体撑不住，被送去了宠物医院', 'Collapsed and was taken to the vet')); }
   state.calSel = state.day; state.calMonth = state.day.slice(0, 7);
-  state.hist.push({ day: state.day, c: m.coins, h: m.health, p: m.happiness }); if (state.hist.length > 60) state.hist.splice(0, state.hist.length - 60);
+  state.hist.push({ day: state.day, c: m.coins, h: m.health, p: m.happiness, e: maxE() }); if (state.hist.length > 60) state.hist.splice(0, state.hist.length - 60);
   render();
   if (!m.profileDone) return true;
   const w = weather(state.day);
@@ -1306,7 +1311,7 @@ function catchUp(show) {
     <button class="btn" data-act="close">${T('开始新的一天', 'Start the day')}</button>`);
   return true;
 }
-function needEnergy(n) { if (n > 0 && state.me.energy < n) { toast(T('体力用完了，明天会回满', 'Out of energy. It refills tomorrow.')); return false; } return true; }
+function needEnergy(n) { if (n > 0 && state.me.energy < n * ECOST) { toast(T('体力用完了，明天会回满', 'Out of energy. It refills tomorrow.')); return false; } return true; }
 function bond(id, n) { const m = state.me; m.friends[id] = Math.min(100, (m.friends[id] || 0) + n); }
 
 const ACT = {
@@ -1318,7 +1323,7 @@ const ACT = {
     if (!needEnergy(15)) return;
     if (m.coins < cost) { toast(T(`路费要 ${cost} 金币，钱不够`, `The trip costs ${cost} coins. Not enough money.`)); return; }
     money(-cost, `路费：${LOCS[m.loc].name} → ${L.name}`, `Travel: ${LOCS[m.loc].nameEn} → ${L.nameEn}`);
-    m.energy = clamp(m.energy - 15); m.loc = d.v; state.sel = d.v;
+    apply({ e: 15 }); m.loc = d.v; state.sel = d.v;
     toast(T(`到${L.name}啦！`, `Arrived in ${L.nameEn}!`)); render();
   },
   do(d) {
@@ -1601,6 +1606,7 @@ async function enter() {
   if (state.me.profileDone === undefined) { state.me.profileDone = false; if (state.me.name === '阿德') state.me.name = '夏雨荷'; }
   if (!state.joinDay) state.joinDay = state.day;
   if (state.day > today()) state.day = today();
+  if (state.me.energyScale !== 1000) { state.me.energy = Math.round((state.me.energy || 0) / 100 * maxE()); state.me.energyScale = 1000; }
   const mine = state;
   render();
   await NET.probed;

@@ -67,6 +67,8 @@ db.exec(`
   );
 `);
 
+try { db.exec("ALTER TABLE players ADD COLUMN company TEXT NOT NULL DEFAULT 'Dogwood'"); } catch (e) { /* column already there */ }
+
 /* ---------- helpers ---------- */
 const now = () => Date.now();
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -85,6 +87,7 @@ function cleanProfile(b, partial) {
   }
   if (!partial || 'breed' in b) { if (!BREEDS.includes(b.breed)) bad('bad_breed'); out.breed = b.breed; }
   if ('dept' in b) out.dept = str(b.dept, 12);
+  if ('company' in b) out.company = str(b.company, 24) || 'Dogwood';
   if ('bio' in b) out.bio = str(b.bio, 60);
   if ('bday' in b) { const v = str(b.bday, 5); if (v && !/^\d{2}-\d{2}$/.test(v)) bad('bad_bday'); out.bday = v; }
   if ('lang' in b) out.lang = b.lang === 'en' ? 'en' : 'zh';
@@ -96,7 +99,7 @@ function cleanProfile(b, partial) {
   return out;
 }
 const publicPlayer = (p, day) => ({
-  id: p.id, name: p.name, nameEn: p.name_en, breed: p.breed, dept: p.dept, bio: p.bio, bday: p.bday,
+  id: p.id, name: p.name, nameEn: p.name_en, breed: p.breed, dept: p.dept, company: p.company, bio: p.bio, bday: p.bday,
   photo: p.photo ? `api/photos/${p.id}?v=${p.photo_ver}` : null,
   loc: p.loc_day === day ? p.loc : 'dogwood', active: p.loc_day === day, seenAt: p.seen_at
 });
@@ -138,6 +141,7 @@ route('POST', '/api/join', ({ body }) => {
   db.prepare(`INSERT INTO players (id, token_hash, name, name_en, breed, dept, bio, bday, lang, photo, photo_ver, created_at, updated_at, seen_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
     .run(id, sha(token), p.name, p.name_en, p.breed, p.dept || '', p.bio || '', p.bday || '', p.lang || 'zh', p.photo || null, t, t, t);
+  if (p.company) db.prepare('UPDATE players SET company = ? WHERE id = ?').run(p.company, id);
   feed(id, 'join', {});
   return { token, id };
 });

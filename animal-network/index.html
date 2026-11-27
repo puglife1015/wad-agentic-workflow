@@ -676,7 +676,7 @@ function newGame() {
   const d0 = today();
   return {
     v: 1, day: d0, joinDay: d0, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: d0.slice(0, 7), calSel: d0,
-    me: { name: '夏雨荷', nameEn: 'Shakira', lang: defaultLang(), breed: 'gsd', photo: 'xia', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
+    me: { name: '夏雨荷', nameEn: 'Shakira', lang: defaultLang(), breed: 'gsd', photo: 'xia', company: 'Dogwood', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
     custom: [], joined: {}, attended: {}, seq: 1, auth: null,
     ledger: [{ day: d0, desc: ['入职 Dogwood 的安家费', 'Dogwood signing bonus'], amt: 300 }],
     hist: [{ day: d0, c: 300, h: 80, p: 75 }]
@@ -739,7 +739,7 @@ async function probe() {
   } catch (e) { NET.online = false; }
 }
 const realPlayers = () => (NET.data ? NET.data.players.filter((p) => p.id !== NET.data.me).map((p) => ({
-  id: 'p:' + p.id, pid: p.id, real: true, name: p.name, nameEn: p.nameEn, breed: p.breed, dept: p.dept, bio: p.bio, bday: p.bday,
+  id: 'p:' + p.id, pid: p.id, real: true, name: p.name, nameEn: p.nameEn, breed: p.breed, dept: p.dept, company: p.company, bio: p.bio, bday: p.bday,
   photoUrl: p.photo ? NET.base + p.photo : null, loc: p.loc, active: p.active
 })) : []);
 function fl(d) {
@@ -772,7 +772,7 @@ async function photoForUpload(ph) {
 }
 async function profilePayload() {
   const m = state.me;
-  return { name: m.name, nameEn: m.nameEn, breed: m.breed, dept: m.dept, bio: m.bio, bday: m.bday, lang: m.lang, photo: await photoForUpload(m.photo) };
+  return { name: m.name, nameEn: m.nameEn, breed: m.breed, dept: m.dept, company: m.company || 'Dogwood', bio: m.bio, bday: m.bday, lang: m.lang, photo: await photoForUpload(m.photo) };
 }
 async function joinServer(inviteCode) {
   const body = await profilePayload(); body.inviteCode = inviteCode || '';
@@ -957,7 +957,7 @@ function dogRow(d) {
   const where = dogWhere(d, state.day);
   const tag = d.real ? ` <span class="tag gold">${T('同事', 'Coworker')}</span>` : d.owner ? ` <span class="tag gold">${T('玩家', 'Player')} ${esc(owner(d))}</span>` : '';
   const sub = d.real
-    ? `${bn(d.breed)}${d.dept ? ' · ' + dept(d.dept) : ''} · ${d.active ? T(`今天在${ln(d.loc)}`, `in ${ln(d.loc)} today`) : T('今天还没上线', 'not on yet today')}`
+    ? `${bn(d.breed)} · ${esc(d.company || 'Dogwood')} · ${d.active ? T(`今天在${ln(d.loc)}`, `in ${ln(d.loc)} today`) : T('今天还没上线', 'not on yet today')}`
     : `${bn(d.breed)} · ${dept(d.dept)} · ${T('住', '')}${dist(d.home)}${where !== 'dogwood' ? T(` · 今天在${ln(where)}`, ` · in ${ln(where)} today`) : ''}`;
   return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="${T('查看', 'View ')}${esc(dn(d))}">${ava(d.breed, 52, d.id)}</button>
     <div class="grow"><div class="name">${esc(dn(d))}${tag} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${sub}</div></div>
@@ -1066,7 +1066,7 @@ function renderStats() {
   const days = Math.round((toDate(state.day) - toDate(state.joinDay || START)) / 864e5) + 1;
   const mood = m.happiness >= 80 ? T('超级开心', 'Over the moon') : m.happiness >= 55 ? T('心情不错', 'In a good mood') : m.happiness >= 30 ? T('有点闷闷不乐', 'A bit down') : T('很难过，需要朋友', 'Sad and needs friends');
   $('#main').innerHTML = `
-    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(myName())}</h2><div class="muted" style="font-size:13px">${bn(m.breed)} · Dogwood ${esc(dept(m.dept || '工程部'))} · ${T(`入职第 ${days} 天`, `Day ${days} at work`)}</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">${T('编辑', 'Edit')}</button></div>
+    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(myName())}</h2><div class="muted" style="font-size:13px">${bn(m.breed)} · ${esc(m.company || 'Dogwood')} · ${T(`入职第 ${days} 天`, `Day ${days} at work`)}</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">${T('编辑', 'Edit')}</button></div>
     ${netCard()}
     <div class="section-title"><h2>${T('指数', 'Stats')}</h2><small>${T('最近 14 天', 'Last 14 days')}</small></div>
     <div class="stat-grid">
@@ -1118,7 +1118,7 @@ function shrinkPhoto(file, cb) {
 function renderOnboard(edit, draft) {
   if ($('#onb') && !draft) return;
   const m = state.me;
-  const v = draft || { name: m.name, nameEn: m.nameEn || '', breed: m.breed, dept: m.dept, bio: m.bio || '', bday: (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12', photo: m.photo || null };
+  const v = draft || { name: m.name, nameEn: m.nameEn || '', breed: m.breed, dept: m.dept, company: m.company || 'Dogwood', bio: m.bio || '', bday: (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12', photo: m.photo || null };
   let photo = v.photo;
   $('#layer').innerHTML = `<div class="onb" id="onb" role="dialog" aria-modal="true" aria-labelledby="onb-t"><div class="onb-in">
     ${edit ? '' : heroHTML('Animal Network', T('欢迎来到西雅图', 'Welcome to Seattle'), T('夏雨荷、贝拉和朋友们已经在西雅图等你了。', 'Shakira, Bella and friends are waiting for you in Seattle.'), true)}
@@ -1134,14 +1134,14 @@ function renderOnboard(edit, draft) {
         ? `<input type="hidden" id="onb-name" value="${esc(v.name)}"><label>Name<input type="text" id="onb-name-en" maxlength="24" value="${esc(v.nameEn)}"></label>`
         : `<label>名字<input type="text" id="onb-name" maxlength="16" value="${esc(v.name)}"></label><input type="hidden" id="onb-name-en" value="${esc(v.nameEn)}">`}
       <label>${T('品种', 'Breed')}<select id="onb-breed">${Object.keys(BREEDS).map((k) => `<option value="${k}" ${k === v.breed ? 'selected' : ''}>${bn(k)}${BREEDS[k].herding ? T('（牧羊犬）', ' (herding)') : ''}</option>`).join('')}</select></label>
-      <label>${T('Dogwood 部门', 'Team at Dogwood')}<select id="onb-dept">${DEPTS.map((x) => `<option value="${x}" ${x === v.dept ? 'selected' : ''}>${dept(x)}</option>`).join('')}</select></label>
+      <label>${T('公司名字', 'Company')}<select id="onb-company"><option value="Dogwood" selected>Dogwood</option></select></label>
       <label>${T('生日', 'Birthday')}<input type="date" id="onb-bday" value="${v.bday}"></label>
       <label>${T('一句话介绍', 'One-line bio')}<input type="text" id="onb-bio" maxlength="60" value="${esc(v.bio)}" placeholder="${T('例如：工程部最会接飞盘的德牧', 'e.g. The best frisbee catcher in Engineering')}"></label>
       ${NET.online && NET.inviteRequired && !state.auth ? `<label>${T('公司邀请码', 'Company invite code')}<input type="text" id="onb-invite" autocomplete="off" autocapitalize="off" placeholder="${T('问一下发起游戏的同事', 'Ask whoever set up the game')}"></label>` : ''}
       <button class="btn" type="submit" style="padding:13px">${edit ? T('保存', 'Save') : T('创建 Profile · 领 100 金币', 'Create profile · get 100 coins')}</button>
       ${edit ? `<button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button>` : ''}
     </form></div></div>`;
-  const read = () => ({ name: $('#onb-name').value, nameEn: $('#onb-name-en').value, breed: $('#onb-breed').value, dept: $('#onb-dept').value, bio: $('#onb-bio').value, bday: $('#onb-bday').value, photo });
+  const read = () => ({ name: $('#onb-name').value, nameEn: $('#onb-name-en').value, breed: $('#onb-breed').value, company: $('#onb-company').value, bio: $('#onb-bio').value, bday: $('#onb-bday').value, photo });
   const prev = () => { const ph = photo ? (PHOTOS[photo] || photo) : null; $('#onb-prev').innerHTML = ava($('#onb-breed').value, 128, 'me', true, ph); $('#onb-nophoto').hidden = !photo; };
   prev();
   document.querySelectorAll('#onb [data-lang]').forEach((b) => b.addEventListener('click', (e) => {
@@ -1161,7 +1161,7 @@ function renderOnboard(edit, draft) {
     if (EN() && nameEn !== (m.nameEn || '')) name = nameEn;
     if (!EN() && name !== (m.name || '')) nameEn = name;
     if (!name && !nameEn) { toast(T('给自己起个名字吧', 'Give yourself a name')); return; }
-    m.name = name || nameEn; m.nameEn = nameEn || name; m.breed = $('#onb-breed').value; m.dept = $('#onb-dept').value; m.photo = photo;
+    m.name = name || nameEn; m.nameEn = nameEn || name; m.breed = $('#onb-breed').value; m.company = $('#onb-company').value.trim() || 'Dogwood'; m.photo = photo;
     const bd = $('#onb-bday').value; if (bd) m.bday = bd.slice(5);
     m.bio = $('#onb-bio').value.trim();
     const first = !m.profileDone;
@@ -1503,7 +1503,7 @@ async function start(data) {
   await probe();
   if (NET.online && !state.me.profileDone && $('#onb')) {
     const v = (id) => ($(id) || {}).value || '';
-    renderOnboard(false, { name: v('#onb-name'), nameEn: v('#onb-name-en'), breed: v('#onb-breed') || state.me.breed, dept: v('#onb-dept') || state.me.dept, bio: v('#onb-bio'), bday: v('#onb-bday'), photo: state.me.photo || null });
+    renderOnboard(false, { name: v('#onb-name'), nameEn: v('#onb-name-en'), breed: v('#onb-breed') || state.me.breed, company: v('#onb-company') || state.me.company || 'Dogwood', bio: v('#onb-bio'), bday: v('#onb-bday'), photo: state.me.photo || null });
   }
   if (NET.online && state.auth) {
     try {

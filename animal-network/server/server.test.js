@@ -26,7 +26,7 @@ test('two coworkers become friends, play, trade gifts and share an event', async
   assert.equal(h.body.inviteRequired, true);
 
   assert.equal((await api('POST', '/api/join', { inviteCode: 'nope', name: 'x', breed: 'gsd' })).status, 403);
-  const shakira = (await api('POST', '/api/join', { inviteCode: 'woof', name: '夏雨荷', nameEn: 'Shakira', breed: 'gsd', dept: '工程部', bday: '04-12' })).body;
+  const shakira = (await api('POST', '/api/join', { inviteCode: 'woof', name: '夏雨荷', nameEn: 'Shakira', breed: 'gsd', company: 'Dogwood', dept: '工程部', bday: '04-12' })).body;
   const bella = (await api('POST', '/api/join', { inviteCode: 'woof', name: '贝拉', nameEn: 'Bella', breed: 'aussie', dept: '产品部', bday: '12-09' })).body;
   assert.ok(shakira.token && bella.token);
   assert.equal((await api('GET', '/api/sync?day=' + DAY)).status, 401);
@@ -36,6 +36,7 @@ test('two coworkers become friends, play, trade gifts and share an event', async
   let sync = (await api('GET', '/api/sync?day=' + DAY, null, bella.token)).body;
   assert.deepEqual(sync.incoming.map((r) => r.id), [shakira.id]);
   assert.equal(sync.players.length, 2);
+  assert.equal(sync.players.find((p) => p.id === shakira.id).company, 'Dogwood');
   assert.equal((await api('POST', '/api/friends/accept', { from: shakira.id }, bella.token)).body.friends, true);
 
   // play needs both in the same place today

@@ -1,0 +1,933 @@
+<title>Dogwood 狗狗生活</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Dogwood">
+<meta name="theme-color" content="#1F5C4A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: one-screen phone app — status header, scrolling content, bottom tab bar. Palette from the Pacific Northwest: evergreen, Puget Sound grey-blue, dogwood-blossom pink. */
+:root {
+  --bg: #EDF2EF;
+  --surface: #FFFFFF;
+  --surface-2: #F5F8F6;
+  --fg: #1E2A26;
+  --muted: #5D6D67;
+  --line: #D5DFDA;
+  --evergreen: #1F5C4A;
+  --evergreen-soft: #DCEBE4;
+  --blossom: #D9668A;
+  --blossom-soft: #FBE3EA;
+  --gold: #C98A16;
+  --gold-soft: #FBEFD5;
+  --health: #2F8F57;
+  --happy: #D9668A;
+  --energy: #3D7FB8;
+  --danger: #C0392B;
+  --land: #DCE7D2;
+  --land-edge: #8FA98A;
+  --water: #A9CBD9;
+  --river: #7FB0C8;
+  --on-accent: #FFFFFF;
+  --shadow: 0 6px 20px rgba(23, 52, 42, .10);
+  --font-display: "Fredoka", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+  --font-body: "Nunito", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111916; --surface: #1A2421; --surface-2: #212D29; --fg: #E5EEEA; --muted: #95A69F; --line: #2D3B36;
+    --evergreen: #63B999; --evergreen-soft: #1F3A30; --blossom: #F08FAE; --blossom-soft: #3A2129;
+    --gold: #E8B44F; --gold-soft: #3A2F18; --health: #5CC487; --happy: #F08FAE; --energy: #6FA8DC; --danger: #F07466;
+    --land: #263A2F; --land-edge: #4D6B57; --water: #1E3A47; --river: #3E6F87; --on-accent: #0F1714;
+    --shadow: 0 6px 20px rgba(0, 0, 0, .35); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111916; --surface: #1A2421; --surface-2: #212D29; --fg: #E5EEEA; --muted: #95A69F; --line: #2D3B36;
+  --evergreen: #63B999; --evergreen-soft: #1F3A30; --blossom: #F08FAE; --blossom-soft: #3A2129;
+  --gold: #E8B44F; --gold-soft: #3A2F18; --health: #5CC487; --happy: #F08FAE; --energy: #6FA8DC; --danger: #F07466;
+  --land: #263A2F; --land-edge: #4D6B57; --water: #1E3A47; --river: #3E6F87; --on-accent: #0F1714;
+  --shadow: 0 6px 20px rgba(0, 0, 0, .35); color-scheme: dark;
+}
+@media (display-mode: standalone) {
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--evergreen); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+
+.app { height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; background: var(--bg); }
+
+/* Header */
+.top { background: var(--surface); border-bottom: 1px solid var(--line); padding-block: 10px 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.top-row { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.brand h1 { font-size: 20px; color: var(--evergreen); letter-spacing: .2px; }
+.brand .date { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip.coin { background: var(--gold-soft); color: var(--gold); }
+.chip.coin.neg { color: var(--danger); }
+.chip.wx { background: var(--surface-2); color: var(--muted); font-weight: 700; }
+.sleep-btn { flex: 0 0 auto; border: 0; background: var(--evergreen); color: var(--on-accent); border-radius: 999px; padding: 7px 12px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+.meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.meter { display: grid; gap: 3px; }
+.meter .lab { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.bar i { display: block; height: 100%; border-radius: 99px; transition: width .4s ease; }
+
+/* Content */
+main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-block: 14px 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+main > * { flex-shrink: 0; }
+.section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.section-title h2 { font-size: 18px; }
+.section-title small { color: var(--muted); font-size: 12px; }
+.card { background: var(--surface); border-radius: 18px; padding: 14px; box-shadow: var(--shadow); }
+.muted { color: var(--muted); }
+.row { display: flex; align-items: center; gap: 10px; }
+.grow { flex: 1; min-width: 0; }
+
+/* Tab bar */
+nav.tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-block: 6px 8px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+nav.tabs button { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 4px 0; color: var(--muted); font-size: 11px; font-weight: 700; }
+nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button[aria-selected="true"] { color: var(--evergreen); }
+
+/* Buttons */
+.btn { border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 800; font-size: 14px; background: var(--evergreen); color: var(--on-accent); }
+.btn.sm { padding: 6px 10px; font-size: 12.5px; border-radius: 10px; }
+.btn.ghost { background: var(--evergreen-soft); color: var(--evergreen); }
+.btn.pink { background: var(--blossom-soft); color: var(--blossom); }
+.btn:disabled { opacity: .45; cursor: default; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 3px; box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { border: 0; background: none; border-radius: 9px; padding: 7px 8px; font-weight: 800; font-size: 13px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+input[type="text"], input[type="search"], input[type="date"], select { width: 100%; font: inherit; font-size: 16px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+
+/* Map */
+.map-wrap { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+.map-wrap svg { display: block; width: 100%; height: auto; }
+.map-cap { display: flex; justify-content: space-between; gap: 8px; padding: 8px 14px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+.pin { cursor: pointer; }
+.pin text { font-family: var(--font-body); font-weight: 800; font-size: 15px; fill: var(--fg); paint-order: stroke; stroke: var(--land); stroke-width: 4px; stroke-linejoin: round; }
+.pin .dot { fill: var(--surface); stroke: var(--evergreen); stroke-width: 2.5; }
+.pin.sel .dot { fill: var(--blossom); stroke: var(--blossom); }
+.loc-head { display: flex; gap: 10px; align-items: flex-start; }
+.loc-head h2 { font-size: 20px; }
+.tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--evergreen-soft); color: var(--evergreen); letter-spacing: .3px; }
+.tag.pink { background: var(--blossom-soft); color: var(--blossom); }
+.tag.gold { background: var(--gold-soft); color: var(--gold); }
+.acts { display: grid; gap: 8px; margin-top: 12px; }
+.act { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--surface-2); }
+.act .t { font-weight: 800; }
+.act .d { font-size: 12px; color: var(--muted); }
+.fx { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.fx span { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.fx .c { background: var(--gold-soft); color: var(--gold); }
+.fx .h { background: var(--evergreen-soft); color: var(--health); }
+.fx .p { background: var(--blossom-soft); color: var(--happy); }
+.fx .e { background: var(--surface); color: var(--energy); box-shadow: inset 0 0 0 1px var(--line); }
+.dog-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
+.dog-mini { border: 0; background: none; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: var(--muted); flex: 0 0 auto; width: 54px; padding: 0; }
+.dog-mini span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Avatars */
+.ava { flex: 0 0 auto; border-radius: 50%; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line); display: grid; place-items: center; overflow: hidden; }
+.ava svg { width: 100%; height: 100%; }
+.ava.me { box-shadow: inset 0 0 0 3px var(--blossom); }
+
+/* Friends */
+.list { display: grid; gap: 8px; }
+.dog-card { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 16px; padding: 10px 12px; box-shadow: var(--shadow); }
+.dog-card .name { font-weight: 800; font-size: 15px; }
+.dog-card .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hearts { color: var(--blossom); font-size: 12px; letter-spacing: 1px; }
+.hearts b { color: var(--line); font-weight: 400; }
+.dog-card .btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Items */
+.items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.item { background: var(--surface); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); display: grid; gap: 6px; align-content: start; }
+.item .ico { font-size: 30px; line-height: 1; }
+.item .nm { font-weight: 800; }
+.item .ds { font-size: 12px; color: var(--muted); min-height: 32px; }
+.item .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.item .qty { font-weight: 800; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.item.equipped { box-shadow: var(--shadow), inset 0 0 0 2px var(--evergreen); }
+.price { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.price s { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.empty { text-align: center; color: var(--muted); padding: 22px 10px; font-size: 14px; }
+
+/* Calendar */
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-head h2 { font-size: 18px; }
+.icon-btn { border: 0; background: var(--surface-2); width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.cal .dow { text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); padding-bottom: 2px; }
+.cal button.d { border: 0; background: var(--surface-2); aspect-ratio: 1 / 1.05; border-radius: 10px; display: grid; align-content: start; justify-items: center; padding: 4px 0 0; gap: 2px; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; max-width: 100%; position: relative; }
+.cal button.d.out { opacity: .35; }
+.cal button.d.past { color: var(--muted); }
+.cal button.d.today { background: var(--evergreen); color: var(--on-accent); }
+.cal button.d.sel { box-shadow: inset 0 0 0 2px var(--blossom); }
+.cal .dots { display: flex; gap: 2px; }
+.cal .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--blossom); }
+.cal .dots i.g { background: var(--gold); }
+.cal .dots i.j { background: var(--evergreen); }
+.cal button.d.today .dots i { background: var(--on-accent); }
+.cal .wxs { font-size: 9px; line-height: 1; }
+.ev { display: flex; gap: 12px; align-items: flex-start; background: var(--surface); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); }
+.ev .when { flex: 0 0 auto; width: 46px; text-align: center; border-radius: 12px; background: var(--blossom-soft); color: var(--blossom); padding: 6px 0; font-family: var(--font-display); }
+.ev .when b { display: block; font-size: 20px; line-height: 1; }
+.ev .when small { font-size: 10px; font-weight: 700; }
+.ev .t { font-weight: 800; }
+.ev .d { font-size: 12px; color: var(--muted); }
+.ev .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.form { display: grid; gap: 10px; }
+.form label { display: grid; gap: 4px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.pick-friends { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-friends button { border: 1px solid var(--line); background: var(--surface-2); border-radius: 99px; padding: 4px 10px 4px 4px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.pick-friends button[aria-pressed="true"] { border-color: var(--evergreen); background: var(--evergreen-soft); color: var(--evergreen); }
+
+/* Stats */
+.profile { display: flex; gap: 14px; align-items: center; }
+.profile h2 { font-size: 22px; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { background: var(--surface); border-radius: 16px; padding: 12px; box-shadow: var(--shadow); display: grid; gap: 4px; }
+.stat .k { font-size: 12px; color: var(--muted); font-weight: 800; letter-spacing: .3px; }
+.stat .v { font-family: var(--font-display); font-size: 26px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat .s { font-size: 11px; color: var(--muted); }
+.stat svg { width: 100%; height: 36px; display: block; }
+.money-big { font-family: var(--font-display); font-size: 34px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.money-big.neg { color: var(--danger); }
+.ledger { display: grid; }
+.ledger div { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.ledger div:last-child { border-bottom: 0; }
+.ledger .amt { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ledger .amt.in { color: var(--health); }
+.ledger .amt.out { color: var(--danger); }
+.ledger .dt { color: var(--muted); font-size: 11px; display: block; }
+.tips { font-size: 13px; color: var(--muted); display: grid; gap: 6px; margin: 0; padding-left: 18px; }
+
+/* Sheet + toast */
+.sheet-bg { position: fixed; inset: 0; background: rgba(10, 20, 16, .45); display: grid; align-items: end; z-index: 50; }
+.sheet { background: var(--surface); border-radius: 22px 22px 0 0; max-width: 560px; width: 100%; margin: 0 auto; max-height: 85%; overflow-y: auto; padding-block: 18px calc(18px + env(safe-area-inset-bottom, 0px)); padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); display: grid; gap: 12px; animation: up .25s ease; }
+.sheet h2 { font-size: 20px; }
+.sheet ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+@keyframes up { from { transform: translateY(30px); opacity: .6; } to { transform: none; opacity: 1; } }
+.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 14px; font-weight: 700; font-size: 14px; max-width: calc(100% - 32px); z-index: 60; box-shadow: var(--shadow); text-align: center; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="app" id="app">
+  <header class="top" id="top"></header>
+  <main id="main"></main>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</div>
+<div id="layer"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- utilities ---------- */
+const START = '2026-11-27';
+const SAVE_KEY = 'dogwood-save-v1';
+const $ = (s) => document.querySelector(s);
+const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let a = seed >>> 0; return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const toDate = (iso) => new Date(iso + 'T12:00:00');
+function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function addDays(iso, n) { const d = toDate(iso); d.setDate(d.getDate() + n); return fmt(d); }
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+function cnDate(iso) { const d = toDate(iso); return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()]; }
+
+/* ---------- breeds & avatars ---------- */
+const BREEDS = {
+  gsd:      { name: '德国牧羊犬', fur: '#C98A4B', ear: 'up', earC: '#2E2420', cap: '#3A2A22', muzzle: '#3B2C25', brows: '#D9A066', herding: true },
+  aussie:   { name: '澳大利亚牧羊犬', fur: '#9AA5B1', ear: 'fold', earC: '#59626D', spots: '#363C45', blaze: '#F7F4EF', muzzle: '#F7F4EF', cheek: '#C9824F', eyes: ['#5BB0E6', '#5A3A22'], herding: true },
+  corgi:    { name: '柯基', fur: '#E39447', ear: 'big', earC: '#D98636', blaze: '#FBF6EF', muzzle: '#FBF6EF', herding: true },
+  shiba:    { name: '柴犬', fur: '#D98A3E', ear: 'up', earC: '#C97A32', muzzle: '#F7E8D3', cheek: '#F7E8D3', brows: '#F7E8D3' },
+  golden:   { name: '金毛', fur: '#E2B064', ear: 'flop', earC: '#CF9A4C', muzzle: '#EEC888' },
+  lab:      { name: '黑色拉布拉多', fur: '#2E2A28', ear: 'flop', earC: '#232020', muzzle: '#3A3533', nose: '#111' },
+  yellowlab:{ name: '黄色拉布拉多', fur: '#E8C98E', ear: 'flop', earC: '#D8B575', muzzle: '#F1DAAE' },
+  husky:    { name: '哈士奇', fur: '#FAFAF7', ear: 'up', earC: '#6B7380', cap: '#6F7782', blaze: '#FAFAF7', muzzle: '#FAFAF7', eyes: ['#6BB7E8', '#6BB7E8'] },
+  border:   { name: '边境牧羊犬', fur: '#262323', ear: 'fold', earC: '#1F1C1C', blaze: '#FAFAF7', muzzle: '#FAFAF7', herding: true },
+  beagle:   { name: '比格', fur: '#C98C4E', ear: 'long', earC: '#9A6432', cap: '#3A2F28', blaze: '#FAF7F0', muzzle: '#FAF7F0' },
+  frenchie: { name: '法国斗牛犬', fur: '#D2AE80', ear: 'bat', earC: '#C49D6C', muzzle: '#B98F60', flat: true },
+  samoyed:  { name: '萨摩耶', fur: '#FBFBF8', ear: 'up', earC: '#F0EEE8', muzzle: '#FFFFFF', fluffy: true, smile: true },
+  poodle:   { name: '泰迪', fur: '#D99A66', ear: 'flop', earC: '#C98854', muzzle: '#E2A876', curly: true },
+  dachshund:{ name: '腊肠', fur: '#A65A2E', ear: 'long', earC: '#8A4723', muzzle: '#B7693A' },
+  pom:      { name: '博美', fur: '#F0A04B', ear: 'up', earC: '#E28F3A', muzzle: '#F6BE7E', fluffy: true },
+  bernese:  { name: '伯恩山', fur: '#232020', ear: 'flop', earC: '#1C1A1A', blaze: '#FAFAF7', muzzle: '#FAFAF7', cheek: '#B8642E', brows: '#B8642E' },
+  schnauzer:{ name: '雪纳瑞', fur: '#8C8F93', ear: 'fold', earC: '#6E7176', muzzle: '#C9CBCD', beard: '#E2E3E4', brows: '#E2E3E4' },
+  dalmatian:{ name: '斑点狗', fur: '#FAFAF7', ear: 'flop', earC: '#2B2B2B', spots: '#2B2B2B', muzzle: '#FAFAF7' }
+};
+let svgSeq = 0;
+function dogSVG(key, seed) {
+  const b = BREEDS[key] || BREEDS.golden;
+  const id = 'dg' + (++svgSeq);
+  const r = rng(hash(key + (seed || '')));
+  const ink = '#2A1E1C';
+  const eyes = b.eyes || ['#3A2618', '#3A2618'];
+  let back = '', front = '', inside = '';
+  if (b.fluffy) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; back += `<circle cx="${50 + Math.cos(a) * 32}" cy="${57 + Math.sin(a) * 29}" r="11" fill="${b.fur}"/>`; }
+  if (b.ear === 'up') back += `<path d="M20 44 L27 9 L47 30 Z" fill="${b.earC}"/><path d="M80 44 L73 9 L53 30 Z" fill="${b.earC}"/><path d="M26 36 L29 18 L40 30 Z" fill="#E9A3A3" opacity=".7"/><path d="M74 36 L71 18 L60 30 Z" fill="#E9A3A3" opacity=".7"/>`;
+  if (b.ear === 'big') back += `<path d="M18 46 L22 4 L48 30 Z" fill="${b.earC}"/><path d="M82 46 L78 4 L52 30 Z" fill="${b.earC}"/><path d="M25 38 L27 15 L41 30 Z" fill="#F2C3B5"/><path d="M75 38 L73 15 L59 30 Z" fill="#F2C3B5"/>`;
+  if (b.ear === 'fold') back += `<path d="M19 44 L24 16 L46 30 Z" fill="${b.earC}"/><path d="M81 44 L76 16 L54 30 Z" fill="${b.earC}"/>`;
+  if (b.ear === 'bat') back += `<ellipse cx="25" cy="24" rx="13" ry="19" transform="rotate(-22 25 24)" fill="${b.earC}"/><ellipse cx="75" cy="24" rx="13" ry="19" transform="rotate(22 75 24)" fill="${b.earC}"/><ellipse cx="25" cy="26" rx="7" ry="12" transform="rotate(-22 25 26)" fill="#E9A3A3" opacity=".75"/><ellipse cx="75" cy="26" rx="7" ry="12" transform="rotate(22 75 26)" fill="#E9A3A3" opacity=".75"/>`;
+  if (b.curly) for (let i = 0; i < 5; i++) back += `<circle cx="${34 + i * 8}" cy="${24 - (i === 2 ? 4 : 0)}" r="10" fill="${b.fur}"/>`;
+  // inside head (clipped)
+  if (b.cap) inside += `<ellipse cx="50" cy="${key === 'husky' ? 26 : 30}" rx="${key === 'husky' ? 40 : 34}" ry="${key === 'husky' ? 24 : 20}" fill="${b.cap}"/>`;
+  if (key === 'husky') inside += `<path d="M50 30 C36 32 26 44 24 60 L76 60 C74 44 64 32 50 30 Z" fill="${b.blaze}"/>`;
+  else if (b.blaze) inside += `<path d="M45 22 L55 22 L62 64 L38 64 Z" fill="${b.blaze}"/>`;
+  if (b.spots) for (let i = 0; i < 7; i++) inside += `<circle cx="${22 + r() * 56}" cy="${28 + r() * 26}" r="${2.5 + r() * 4}" fill="${b.spots}" opacity=".9"/>`;
+  if (b.cheek) inside += `<circle cx="31" cy="64" r="8" fill="${b.cheek}"/><circle cx="69" cy="64" r="8" fill="${b.cheek}"/>`;
+  if (b.ear === 'flop' || b.ear === 'long') {
+    const ry = b.ear === 'long' ? 25 : 20;
+    front += `<ellipse cx="19" cy="${b.ear === 'long' ? 58 : 52}" rx="11" ry="${ry}" transform="rotate(14 19 52)" fill="${b.earC}"/><ellipse cx="81" cy="${b.ear === 'long' ? 58 : 52}" rx="11" ry="${ry}" transform="rotate(-14 81 52)" fill="${b.earC}"/>`;
+    if (b.curly) front += `<circle cx="17" cy="48" r="9" fill="${b.earC}"/><circle cx="17" cy="62" r="9" fill="${b.earC}"/><circle cx="83" cy="48" r="9" fill="${b.earC}"/><circle cx="83" cy="62" r="9" fill="${b.earC}"/>`;
+  }
+  if (b.ear === 'fold') front += `<path d="M24 16 L16 30 L30 27 Z" fill="${b.earC}"/><path d="M76 16 L84 30 L70 27 Z" fill="${b.earC}"/>`;
+  const my = b.flat ? 69 : 71;
+  const muzzle = `<ellipse cx="50" cy="${my}" rx="${b.flat ? 18 : 16}" ry="${b.flat ? 11 : 13}" fill="${b.muzzle}"/>`;
+  const beard = b.beard ? `<path d="M34 70 Q50 98 66 70 Q50 80 34 70 Z" fill="${b.beard}"/>` : '';
+  const brows = b.brows ? `<circle cx="38" cy="44" r="3.2" fill="${b.brows}"/><circle cx="62" cy="44" r="3.2" fill="${b.brows}"/>` : '';
+  const nose = b.nose || ink;
+  const face = `${brows}
+    <circle cx="38" cy="53" r="5" fill="${eyes[0]}"/><circle cx="62" cy="53" r="5" fill="${eyes[1]}"/>
+    <circle cx="38" cy="53" r="2.6" fill="${ink}"/><circle cx="62" cy="53" r="2.6" fill="${ink}"/>
+    <circle cx="39.6" cy="51.2" r="1.5" fill="#fff"/><circle cx="63.6" cy="51.2" r="1.5" fill="#fff"/>
+    <ellipse cx="29" cy="63" rx="5" ry="3" fill="#F08FAE" opacity=".35"/><ellipse cx="71" cy="63" rx="5" ry="3" fill="#F08FAE" opacity=".35"/>
+    <ellipse cx="50" cy="${my - 6}" rx="6.2" ry="4.6" fill="${nose}"/><ellipse cx="48" cy="${my - 7.5}" rx="1.8" ry="1" fill="#fff" opacity=".5"/>
+    <path d="M50 ${my - 2} L50 ${my + 2} M43 ${my + 1} Q46.5 ${my + 5} 50 ${my + 2} Q53.5 ${my + 5} 57 ${my + 1}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    ${b.smile || key === 'aussie' || key === 'golden' || key === 'corgi' ? `<path d="M46.5 ${my + 4} Q50 ${my + 12} 53.5 ${my + 4} Z" fill="#E8737F"/>` : ''}`;
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="${id}"><ellipse cx="50" cy="57" rx="32" ry="30"/></clipPath></defs>
+    ${back}<ellipse cx="50" cy="57" rx="32" ry="30" fill="${b.fur}"/><g clip-path="url(#${id})">${inside}</g>${front}${muzzle}${beard}${face}</svg>`;
+}
+const ava = (key, size, seed, me) => `<span class="ava${me ? ' me' : ''}" style="width:${size}px;height:${size}px">${dogSVG(key, seed)}</span>`;
+
+/* ---------- map & places ---------- */
+const PX = (lon) => (lon + 124.95) * 68.2;
+const PY = (lat) => (49.12 - lat) * 100;
+const pts = (arr) => arr.map(([lo, la]) => PX(lo).toFixed(1) + ',' + PY(la).toFixed(1)).join(' ');
+const WA = [[-124.73,48.38],[-124.3,48.27],[-123.9,48.17],[-123.4,48.12],[-123.0,48.1],[-122.8,48.1],[-122.65,48.4],[-122.5,48.75],[-122.75,49.0],[-117.03,49.0],[-117.04,46.43],[-116.92,46.0],[-118.98,46.0],[-119.3,45.93],[-119.9,45.84],[-120.6,45.73],[-121.2,45.62],[-121.9,45.65],[-122.4,45.57],[-122.75,45.65],[-122.8,45.95],[-123.0,46.12],[-123.5,46.25],[-123.9,46.24],[-124.05,46.28],[-124.06,46.65],[-124.1,46.9],[-124.17,47.2],[-124.35,47.6],[-124.62,47.9],[-124.73,48.17]];
+const SOUND = [[-122.85,48.12],[-122.62,47.9],[-122.55,47.7],[-122.6,47.55],[-122.55,47.35],[-122.8,47.2],[-122.95,47.1],[-122.9,47.05],[-122.7,47.15],[-122.5,47.25],[-122.42,47.28],[-122.4,47.5],[-122.42,47.65],[-122.38,47.85],[-122.28,48.0],[-122.4,48.25],[-122.55,48.45],[-122.75,48.45],[-122.75,48.3],[-122.9,48.2]];
+const COLUMBIA = [[-117.9,49],[-118.2,48.4],[-118.9,47.95],[-119.7,48.05],[-120.0,47.85],[-120.3,47.4],[-119.95,46.9],[-119.6,46.6],[-119.3,46.3],[-119.0,46.15],[-118.98,46.0]];
+const SNAKE = [[-117.04,46.42],[-117.6,46.6],[-118.4,46.6],[-119.0,46.2]];
+const PEAKS = [[-121.81,48.78],[-121.76,46.85],[-122.19,46.19],[-121.49,46.2],[-121.1,48.1]];
+
+const RAIN_ACT = true;
+const LOCS = {
+  dogwood: { name: 'Dogwood', sub: '西雅图 · 家', lon: -122.33, lat: 47.61, travel: 0, desc: '全华盛顿州最爱下雨、也最爱狗的城市。110 只狗狗住在这里。', acts: [
+    { id: 'walk', t: '绿湖公园散步', d: '绕湖一圈 4.5 公里', e: 10, h: 4, p: 6, out: RAIN_ACT },
+    { id: 'run', t: '发现公园越野跑', d: '穿过树林跑到灯塔', e: 20, h: 9, p: 4, out: RAIN_ACT },
+    { id: 'cafe', t: '国会山咖啡馆', d: '点一杯 Puppuccino 奶泡', e: 5, c: -8, p: 9 },
+    { id: 'fish', t: '派克市场守鱼摊', d: '打工：帮老板看着三文鱼', e: 30, c: 45, p: -3, once: true },
+    { id: 'needle', t: '太空针观景台', d: '在 184 米高处看雷尼尔山', e: 10, c: -15, p: 10, once: true },
+    { id: 'vet', t: '大学区宠物医院', d: '全身体检和打疫苗', e: 10, c: -60, h: 25, once: true }
+  ]},
+  tacoma: { name: '塔科马', sub: 'Tacoma', lon: -122.44, lat: 47.25, travel: 12, desc: '南湾边的港口城市，海滨步道很适合遛弯。', acts: [
+    { id: 'ruston', t: 'Ruston Way 海滨步道', d: '看货轮进港', e: 15, h: 6, p: 6, out: RAIN_ACT },
+    { id: 'glass', t: '玻璃博物馆门口晒太阳', d: '假装自己是艺术品', e: 5, p: 5 }
+  ]},
+  olympic: { name: '奥林匹克半岛', sub: 'Olympic NP', lon: -123.6, lat: 47.8, travel: 35, desc: '坐渡轮过海，霍河雨林的苔藓比你的毛还厚。', acts: [
+    { id: 'hoh', t: '霍河雨林探险', d: '闻遍每一棵大云杉', e: 35, h: 12, p: 14, once: true, out: RAIN_ACT }
+  ]},
+  sanjuan: { name: '圣胡安群岛', sub: 'San Juan Islands', lon: -123.0, lat: 48.55, travel: 40, desc: '渡轮穿过群岛，运气好能看到虎鲸群。', acts: [
+    { id: 'whale', t: '观鲸船', d: '对着虎鲸叫三声', e: 20, c: -20, p: 20, once: true },
+    { id: 'lavender', t: '薰衣草农场打滚', d: '回家香一整天', e: 10, p: 8 }
+  ]},
+  bellingham: { name: '贝灵汉', sub: 'Bellingham', lon: -122.48, lat: 48.75, travel: 25, desc: '靠近加拿大的大学城，山和海都在门口。', acts: [
+    { id: 'chuck', t: 'Chuckanut 海岸小路', d: '海边悬崖上的步道', e: 20, h: 8, p: 8, out: RAIN_ACT }
+  ]},
+  leavenworth: { name: '莱文沃斯', sub: 'Leavenworth', lon: -120.66, lat: 47.6, travel: 35, desc: '翻过喀斯喀特山就到了巴伐利亚风格小镇。', acts: [
+    { id: 'village', t: '小镇广场逛街', d: '跟着手风琴音乐摇尾巴', e: 15, p: 12 },
+    { id: 'ginger', t: '买一块狗狗姜饼', d: '无糖配方，放心吃', e: 2, c: -10, p: 6, meal: true }
+  ]},
+  wenatchee: { name: '韦纳奇', sub: 'Wenatchee', lon: -120.31, lat: 47.42, travel: 30, desc: '"世界苹果之都"，果园一直缺帮手。', acts: [
+    { id: 'apple', t: '苹果园打工', d: '打工：把掉下来的苹果叼回筐里', e: 40, c: 70, h: 3, p: 2, once: true }
+  ]},
+  yakima: { name: '亚基马', sub: 'Yakima', lon: -120.5, lat: 46.6, travel: 35, desc: '阳光充足的山谷，牧场很大。牧羊犬在这里最吃香。', acts: [
+    { id: 'herd', t: '牧场赶羊', d: '打工：牧羊犬品种额外 +35 金币', e: 40, c: 55, p: 6, once: true, herd: 35 }
+  ]},
+  rainier: { name: '雷尼尔山', sub: 'Mount Rainier', lon: -121.76, lat: 46.85, travel: 30, desc: '4392 米的雪山，天晴时在 Dogwood 就能看见它。', acts: [
+    { id: 'paradise', t: '天堂草甸徒步', d: '雪地里留下一串爪印', e: 40, h: 15, p: 12, once: true }
+  ]},
+  longbeach: { name: '长滩半岛', sub: 'Long Beach', lon: -124.05, lat: 46.4, travel: 40, desc: '45 公里长的沙滩，可以一直跑到累。', acts: [
+    { id: 'beach', t: '沙滩狂奔', d: '追海鸥（永远追不上）', e: 25, h: 10, p: 15, once: true }
+  ]},
+  spokane: { name: '斯波坎', sub: 'Spokane', lon: -117.43, lat: 47.66, travel: 50, desc: '州东边的大城市，河滨公园里有瀑布。', acts: [
+    { id: 'falls', t: '河滨公园看瀑布', d: '溅一身水花', e: 15, h: 4, p: 8 }
+  ]},
+  walla: { name: '瓦拉瓦拉', sub: 'Walla Walla', lon: -118.34, lat: 46.06, travel: 45, desc: '安静的山谷小城，以甜洋葱闻名。', acts: [
+    { id: 'nap', t: '葡萄园里午睡', d: '睡醒体力恢复一点', e: -15, p: 6, once: true }
+  ]}
+};
+const DISTRICTS = ['绿湖', '巴拉德', '弗里蒙特', '国会山', '大学区', '女王安妮', '西西雅图', '哥伦比亚城', '沃灵福德', '贝尔敦'];
+
+/* ---------- items ---------- */
+const ITEMS = {
+  kibble:   { n: '一袋狗粮', ico: '🥣', type: 'food', price: 12, h: 4, p: 1, d: '吃饱了才有力气。健康 +4' },
+  salmon:   { n: '三文鱼干', ico: '🐟', type: 'food', price: 20, h: 6, p: 6, d: '派克市场直供。健康 +6 幸福 +6' },
+  bone:     { n: '牛骨头', ico: '🦴', type: 'treat', price: 15, p: 8, d: '啃一下午。幸福 +8' },
+  vitamins: { n: '维生素', ico: '💊', type: 'treat', price: 30, h: 12, d: '雨季必备。健康 +12' },
+  ball:     { n: '网球', ico: '🎾', type: 'toy', price: 10, p: 5, d: '每天能玩一次。幸福 +5' },
+  frisbee:  { n: '飞盘', ico: '🥏', type: 'toy', price: 25, p: 8, h: 2, d: '每天能玩一次。幸福 +8' },
+  squirrel: { n: '毛绒松鼠', ico: '🐿️', type: 'toy', price: 18, p: 6, d: '会吱吱叫。每天一次 幸福 +6' },
+  raincoat: { n: '黄色雨衣', ico: '🧥', type: 'gear', price: 60, d: '穿上后下雨天户外活动不扣幸福' },
+  sweater:  { n: '圣诞毛衣', ico: '🧶', type: 'gear', price: 45, d: '参加节日活动幸福额外 +8' },
+  bandana:  { n: '海鹰队围巾', ico: '🧣', type: 'gear', price: 35, d: '朋友见了更喜欢你：一起玩好感 +4' }
+};
+
+/* ---------- residents ---------- */
+const NAMES = ['豆豆','可乐','布丁','奶茶','Lucky','Momo','年糕','旺财','糯米','芝麻','Coco','Teddy','Luna','Milo','Bella','小黑','大黄','汤圆','饺子','包子','馒头','花卷','果冻','雪球','星星','阿福','Bailey','Charlie','Daisy','Oscar','Rocky','Ruby','Sadie','Toby','Winston','Zoe','Biscuit','Pepper','Maple','Olive','Ziggy','Mochi','栗子','核桃','咖啡','拿铁','摩卡','椰子','芒果','橙子','桃子','樱桃','西瓜','土豆','地瓜','玉米','毛毛','球球','团子','嘟嘟','乐乐','欢欢','贝贝','晶晶','妞妞','虎子','大壮','闪电','雷雷','云朵','小雨','雨点','彩虹','Rainier','Pike','Hops','Juniper','Cedar','Willow','Aspen','Fern','Moss','Pebble','Otter','Salmon','Puget','Orca','Kona','Nori','Tofu','Dumpling','Waffle','Pancake','Nacho','Pretzel','Bagel','Peanut','Cookie','Sesame','Sushi','Ramen','Boba','Latte','Taro','Lychee','Kiwi','Juju','Bruno','Rex'];
+const TRAITS = ['精力旺盛', '爱睡懒觉', '吃货', '社交达人', '有点害羞', '跑得超快', '爱玩水', '爱叼东西', '超级黏人', '好奇宝宝', '护家小卫士', '很会撒娇'];
+const NPC_COUNT = 109;
+function genDogs() {
+  const r = rng(20261127);
+  const keys = Object.keys(BREEDS);
+  const favs = Object.keys(ITEMS).filter((k) => ITEMS[k].type !== 'gear');
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const dogs = [{ id: 1, name: '杰夫', en: 'Jeff', breed: 'aussie', home: '巴拉德', trait: '精力旺盛', fav: 'frisbee', bday: '12-09' }];
+  const used = new Set(['杰夫']);
+  for (let i = 0; dogs.length < NPC_COUNT; i++) {
+    let name = NAMES[i % NAMES.length];
+    if (used.has(name)) name += (Math.floor(i / NAMES.length) + 1);
+    used.add(name);
+    const m = 1 + Math.floor(r() * 12), d = 1 + Math.floor(r() * 28);
+    dogs.push({ id: dogs.length + 1, name, breed: pick(keys.filter((k) => k !== 'gsd' || r() < .4)), home: pick(DISTRICTS), trait: pick(TRAITS), fav: pick(favs), bday: String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') });
+  }
+  return dogs;
+}
+const DOGS = genDogs();
+const dogById = (id) => DOGS.find((d) => d.id === +id);
+const AWAY = Object.keys(LOCS).filter((k) => k !== 'dogwood');
+function dogWhere(dog, day) { const r = rng(hash(dog.id + '@' + day)); return r() < 0.84 ? 'dogwood' : AWAY[Math.floor(r() * AWAY.length)]; }
+
+/* ---------- weather ---------- */
+function weather(day) {
+  const r = rng(hash('wx' + day))(); const m = toDate(day).getMonth();
+  const wet = [10, 11, 0, 1, 2].includes(m);
+  const base = { 0: 6, 1: 8, 2: 10, 3: 13, 4: 17, 5: 20, 6: 24, 7: 24, 8: 20, 9: 15, 10: 10, 11: 7 }[m];
+  const t = base + Math.round(rng(hash('t' + day))() * 4 - 2);
+  if (wet) { if (m <= 1 && r < .08) return { k: 'snow', i: '🌨', n: '小雪', t: t - 4 }; if (r < .62) return { k: 'rain', i: '🌧', n: '小雨', t }; if (r < .9) return { k: 'cloud', i: '☁️', n: '阴天', t }; return { k: 'sun', i: '☀️', n: '晴', t: t + 2 }; }
+  if (r < .25) return { k: 'rain', i: '🌦', n: '阵雨', t }; if (r < .5) return { k: 'cloud', i: '⛅', n: '多云', t }; return { k: 'sun', i: '☀️', n: '晴', t: t + 2 };
+}
+
+/* ---------- events ---------- */
+const FIXED = [
+  { date: '2026-11-28', title: '宠物店周末大促', loc: 'dogwood', sale: true, d: '今天商店全场半价' },
+  { date: '2026-12-05', title: '莱文沃斯圣诞点灯节', loc: 'leavenworth', p: 18, fest: true, d: '整个小镇一起亮灯' },
+  { date: '2026-12-06', title: '莱文沃斯圣诞点灯节', loc: 'leavenworth', p: 18, fest: true, d: '第二晚，人少一点' },
+  { date: '2026-12-12', title: '圣胡安冬季观鲸团', loc: 'sanjuan', fee: 15, p: 16, d: '团体票便宜，坐同一条船' },
+  { date: '2026-12-19', title: 'Dogwood 圣诞毛衣游行', loc: 'dogwood', p: 14, fest: true, d: '从派克市场走到太空针' },
+  { date: '2026-12-24', title: '太空针平安夜派对', loc: 'dogwood', fee: 10, p: 15, fest: true, d: '有狗狗专属蛋糕' },
+  { date: '2026-12-31', title: '跨年毯子派对', loc: 'dogwood', p: 12, h: 2, d: '一起躲烟花声，盖毯子看电影' },
+  { date: '2027-01-09', title: '雷尼尔雪地徒步团', loc: 'rainier', p: 14, h: 16, d: '向导带队，记得早点出发' },
+  { date: '2027-01-16', title: '斯波坎冰雪嘉年华', loc: 'spokane', p: 15, d: '冰雕和雪地拔河' },
+  { date: '2027-02-14', title: '情人节狗饼干交换会', loc: 'dogwood', p: 12, d: '带上饼干交新朋友', bond: 4 }
+];
+function eventsOn(day) {
+  const out = [];
+  const dow = toDate(day).getDay();
+  if (dow === 6) out.push({ id: 'gl-' + day, date: day, title: '绿湖狗狗聚会', loc: 'dogwood', p: 12, h: 3, bond: 3, d: '每周六上午 10 点，湖边草坪', weekly: true });
+  if (dow === 3) out.push({ id: 'pk-' + day, date: day, title: '派克市场领养日志愿', loc: 'dogwood', p: 10, bond: 1, d: '陪等待领养的小狗玩一下午', weekly: true });
+  FIXED.forEach((f, i) => { if (f.date === day) out.push(Object.assign({ id: 'fx' + i }, f)); });
+  const md = day.slice(5);
+  DOGS.forEach((dg) => { if (dg.bday === md && (state.me.friends[dg.id] || 0) > 0) out.push({ id: 'bd' + dg.id + '-' + day, date: day, title: dg.name + '的生日派对', loc: 'dogwood', p: 10, friend: dg.id, d: '送个礼物会更开心', bday: true }); });
+  state.custom.forEach((c) => { if (c.date === day) out.push(c); });
+  return out;
+}
+
+/* ---------- state ---------- */
+function newGame() {
+  return {
+    v: 1, day: START, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: START.slice(0, 7), calSel: START,
+    me: { name: '阿德', breed: 'gsd', coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
+    custom: [], joined: {}, attended: {}, seq: 1,
+    ledger: [{ day: START, desc: '搬到 Dogwood 的安家费', amt: 300 }],
+    hist: [{ day: START, c: 300, h: 80, p: 75 }]
+  };
+}
+let state;
+function load() {
+  const hot = window.claude && window.claude.hot && window.claude.hot.data;
+  if (hot && hot.state) return hot.state;
+  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) return s; } } catch (e) { /* storage unavailable */ }
+  return newGame();
+}
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
+
+function money(amt, desc) {
+  state.me.coins += amt;
+  state.ledger.unshift({ day: state.day, desc, amt });
+  if (state.ledger.length > 120) state.ledger.length = 120;
+}
+function apply(fx) {
+  const m = state.me;
+  if (fx.h) m.health = clamp(m.health + fx.h);
+  if (fx.p) m.happiness = clamp(m.happiness + fx.p);
+  if (fx.e) m.energy = clamp(m.energy - fx.e);
+}
+function fxLine(o) {
+  const s = [];
+  if (o.c) s.push(`<span class="c">${o.c > 0 ? '+' : ''}${o.c} 金币</span>`);
+  if (o.fee) s.push(`<span class="c">-${o.fee} 金币</span>`);
+  if (o.h) s.push(`<span class="h">健康 ${o.h > 0 ? '+' : ''}${o.h}</span>`);
+  if (o.p) s.push(`<span class="p">幸福 ${o.p > 0 ? '+' : ''}${o.p}</span>`);
+  if (o.e) s.push(`<span class="e">体力 ${o.e > 0 ? '-' + o.e : '+' + (-o.e)}</span>`);
+  return `<div class="fx">${s.join('')}</div>`;
+}
+
+/* ---------- toast & sheet ---------- */
+let toastTimer;
+function toast(msg) {
+  clearTimeout(toastTimer);
+  let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false;
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+}
+function sheet(html) { $('#layer').innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; }
+function closeSheet() { $('#layer').innerHTML = ''; }
+
+/* ---------- header ---------- */
+function meter(label, v, color) { return `<div class="meter"><div class="lab"><span>${label}</span><span>${v}</span></div><div class="bar"><i style="width:${v}%;background:${color}"></i></div></div>`; }
+function renderTop() {
+  const m = state.me, w = weather(state.day);
+  $('#top').innerHTML = `<div class="top-row">
+      <div class="brand">${flower(28)}<div style="min-width:0"><h1>Dogwood</h1><div class="date">${cnDate(state.day)} · 在${LOCS[m.loc].name}</div></div></div>
+      <span class="chip wx" title="今日天气">${w.i} ${w.t}°</span>
+      <span class="chip coin${m.coins < 0 ? ' neg' : ''}">🪙 ${m.coins}</span>
+      <button class="sleep-btn" data-act="sleep">睡觉 ›</button>
+    </div>
+    <div class="meters">${meter('健康', m.health, 'var(--health)')}${meter('幸福', m.happiness, 'var(--happy)')}${meter('体力', m.energy, 'var(--energy)')}</div>`;
+}
+function flower(s) {
+  return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true">${[0, 90, 180, 270].map((a) => `<path d="M20 20 C13 15 13 5 20 3 C27 5 27 15 20 20 Z" transform="rotate(${a + 45} 20 20)" fill="var(--blossom-soft)" stroke="var(--blossom)" stroke-width="1.6"/>`).join('')}<circle cx="20" cy="20" r="4" fill="var(--evergreen)"/></svg>`;
+}
+
+/* ---------- tabs ---------- */
+const TABS = [
+  ['map', '地图', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z M9 4v14 M15 6v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
+  ['friends', '朋友', '<circle cx="9" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6 M15 15.5c3 0 5.5 1.8 5.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
+  ['items', '物品', '<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
+  ['cal', '活动', '<rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17 M8 3v4 M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/>'],
+  ['stats', '我的', '<path d="M4 20V11 M10 20V5 M16 20v-7 M21 20H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>']
+];
+function renderTabs() {
+  $('#tabs').innerHTML = TABS.map(([k, l, ic]) => `<button role="tab" aria-selected="${state.tab === k}" data-act="tab" data-v="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}</button>`).join('');
+}
+
+/* ---------- map tab ---------- */
+function renderMap() {
+  const m = state.me;
+  const sel = LOCS[state.sel] ? state.sel : 'dogwood';
+  const L = LOCS[sel];
+  const pins = Object.entries(LOCS).map(([k, l]) => {
+    const x = PX(l.lon), y = PY(l.lat);
+    const isHome = k === 'dogwood';
+    const pos = { olympic: 't', sanjuan: 'b', tacoma: 'l', spokane: 'l', wenatchee: 'b' }[k] || 'r';
+    const mark = isHome ? `<g transform="translate(${x - 17},${y - 17})">${flower(34)}</g>` : `<circle class="dot" cx="${x}" cy="${y}" r="7"/>`;
+    const off = isHome ? 20 : 11;
+    const anchor = pos === 'l' ? 'end' : pos === 'r' ? 'start' : 'middle';
+    const lx = pos === 'l' ? x - off : pos === 'r' ? x + off : x;
+    const ly = pos === 't' ? y - 13 : pos === 'b' ? y + 24 : y + 5;
+    return `<g class="pin${k === sel ? ' sel' : ''}" data-act="pick" data-v="${k}" role="button" tabindex="0" aria-label="${l.name}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/>${mark}<text x="${lx}" y="${ly}" text-anchor="${anchor}">${l.name}</text></g>`;
+  }).join('');
+  const meL = LOCS[m.loc];
+  const meMark = `<svg x="${PX(meL.lon) - 22}" y="${PY(meL.lat) - 58}" width="44" height="44" viewBox="0 0 100 100">${dogSVG(m.breed, 'me').replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</svg>`;
+  const peaks = PEAKS.map(([lo, la]) => { const x = PX(lo), y = PY(la); return `<path d="M${x - 7} ${y + 5} L${x} ${y - 7} L${x + 7} ${y + 5} Z" fill="var(--land-edge)" opacity=".55"/><path d="M${x - 2.5} ${y - 2.5} L${x} ${y - 7} L${x + 2.5} ${y - 2.5} Z" fill="var(--surface)"/>`; }).join('');
+  const here = DOGS.filter((d) => dogWhere(d, state.day) === sel);
+  const friendsHere = here.filter((d) => m.friends[d.id]);
+  const showDogs = friendsHere.concat(here.filter((d) => !m.friends[d.id])).slice(0, 14);
+  const isHere = m.loc === sel;
+  const acts = L.acts.map((a) => {
+    const used = a.once && m.used[sel + a.id];
+    const herd = a.herd && BREEDS[m.breed].herding;
+    const fx = { c: a.c ? a.c + (herd ? a.herd : 0) : 0, h: a.h, p: a.p, e: a.e };
+    return `<div class="act"><div class="grow"><div class="t">${a.t}${a.out ? ' <span class="tag">户外</span>' : ''}${a.c > 0 ? ' <span class="tag gold">打工</span>' : ''}</div><div class="d">${a.d}</div>${fxLine(fx)}</div>
+      <button class="btn sm" data-act="do" data-v="${a.id}" ${!isHere || used ? 'disabled' : ''}>${used ? '今天做过了' : '去做'}</button></div>`;
+  }).join('');
+  const todayEv = eventsOn(state.day).filter((e) => e.loc === sel && !e.sale);
+  $('#main').innerHTML = `
+    <div class="map-wrap">
+      <svg viewBox="0 0 548 345" role="img" aria-label="华盛顿州地图">
+        <rect width="548" height="345" fill="var(--water)"/>
+        <polygon points="${pts(WA)}" fill="var(--land)" stroke="var(--land-edge)" stroke-width="1.5" stroke-linejoin="round"/>
+        <polygon points="${pts(SOUND)}" fill="var(--water)"/>
+        <ellipse cx="${PX(-123.0)}" cy="${PY(48.55)}" rx="9" ry="6" fill="var(--land)" stroke="var(--land-edge)"/>
+        <ellipse cx="${PX(-122.9)}" cy="${PY(48.47)}" rx="5" ry="4" fill="var(--land)" stroke="var(--land-edge)"/>
+        <polyline points="${pts(COLUMBIA)}" fill="none" stroke="var(--river)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="${pts(SNAKE)}" fill="none" stroke="var(--river)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        ${peaks}
+        <text x="${PX(-121.2)}" y="${PY(46.75)}" font-size="12" fill="var(--muted)" font-weight="700" letter-spacing="3" transform="rotate(-80 ${PX(-121.2)} ${PY(46.75)})">喀斯喀特山脉</text>
+        <text x="14" y="330" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">太平洋</text>
+        <text x="270" y="22" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">加拿大 · 不列颠哥伦比亚</text>
+        <text x="395" y="338" font-size="13" fill="var(--muted)" font-weight="700" letter-spacing="1.5">俄勒冈</text>
+        ${pins}${meMark}
+      </svg>
+      <div class="map-cap"><span>华盛顿州 · 点地点查看</span><span>出门要花路费和 15 体力</span></div>
+    </div>
+    <div class="card">
+      <div class="loc-head"><div class="grow"><h2>${L.name}</h2><div class="muted" style="font-size:13px">${L.sub}</div></div>
+        ${isHere ? '<span class="tag pink">你在这里</span>' : `<button class="btn" data-act="go" data-v="${sel}">前往 · ${L.travel} 金币</button>`}</div>
+      <p class="muted" style="margin:8px 0 0;font-size:14px">${L.desc}</p>
+      ${todayEv.map((e) => `<div class="act" style="margin-top:10px;background:var(--blossom-soft);border-color:transparent"><div class="grow"><div class="t">今天的活动：${esc(e.title)}</div><div class="d">${esc(e.d || '')}</div></div><button class="btn sm pink" data-act="tab" data-v="cal">去看看</button></div>`).join('')}
+      <div class="acts">${acts}</div>
+      ${!isHere ? '<p class="muted" style="font-size:12px;margin:10px 0 0">先到这里才能做这些事。</p>' : ''}
+    </div>
+    <div class="card">
+      <div class="section-title"><h2>此刻在${L.name}的狗狗</h2><small>${here.length} 只${friendsHere.length ? ` · ${friendsHere.length} 个朋友` : ''}</small></div>
+      ${showDogs.length ? `<div class="dog-row">${showDogs.map((d) => `<button class="dog-mini" data-act="dog" data-v="${d.id}">${ava(d.breed, 48, d.id)}<span>${m.friends[d.id] ? '♥ ' : ''}${esc(d.name)}</span></button>`).join('')}</div>` : '<div class="empty">今天这里没有别的狗狗。</div>'}
+    </div>`;
+}
+
+/* ---------- friends tab ---------- */
+function hearts(v) { const n = Math.round((v || 0) / 20); return `<span class="hearts" aria-label="好感 ${v || 0}">${'♥'.repeat(n)}<b>${'♥'.repeat(5 - n)}</b></span>`; }
+function renderFriends() {
+  const m = state.me;
+  const q = state.q.trim().toLowerCase();
+  let list = DOGS.filter((d) => state.fview === 'all' || m.friends[d.id]);
+  if (q) list = list.filter((d) => (d.name + d.en + BREEDS[d.breed].name + d.home).toLowerCase().includes(q));
+  list.sort((a, b) => (m.friends[b.id] || -1) - (m.friends[a.id] || -1) || a.id - b.id);
+  const nf = Object.keys(m.friends).length;
+  $('#main').innerHTML = `
+    <div class="section-title"><h2>朋友</h2><small>Dogwood 共 ${DOGS.length + 1} 位居民</small></div>
+    <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">我的朋友 ${nf}</button><button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">全部居民 ${DOGS.length}</button></div>
+    <input id="fq" type="search" placeholder="搜名字、品种或街区，比如 柯基 / 巴拉德" value="${esc(state.q)}" aria-label="搜索狗狗">
+    <div class="list">${list.length ? list.map((d) => {
+      const f = m.friends[d.id];
+      const where = dogWhere(d, state.day);
+      return `<div class="dog-card"><button class="dog-mini" style="width:auto" data-act="dog" data-v="${d.id}" aria-label="查看${esc(d.name)}">${ava(d.breed, 52, d.id)}</button>
+        <div class="grow"><div class="name">${esc(d.name)} ${f !== undefined ? hearts(f) : ''}</div><div class="sub">${BREEDS[d.breed].name} · ${d.home}${where !== 'dogwood' ? ` · 今天在${LOCS[where].name}` : ''}</div></div>
+        <div class="btns">${f !== undefined ? `<button class="btn sm ghost" data-act="play" data-v="${d.id}">一起玩</button><button class="btn sm pink" data-act="gift" data-v="${d.id}">送礼</button>` : `<button class="btn sm" data-act="add" data-v="${d.id}">加好友</button>`}</div></div>`;
+    }).join('') : `<div class="empty">${state.fview === 'mine' && !q ? '还没有朋友，去「全部居民」里认识一下吧。' : '没找到这只狗狗。'}</div>`}</div>`;
+  const fq = $('#fq');
+  fq.addEventListener('input', () => { state.q = fq.value; const pos = fq.selectionStart; renderFriends(); const n = $('#fq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} });
+}
+
+/* ---------- items tab ---------- */
+function priceOf(k) { const sale = eventsOn(state.day).some((e) => e.sale); return sale ? Math.ceil(ITEMS[k].price / 2) : ITEMS[k].price; }
+function renderItems() {
+  const m = state.me;
+  const owned = Object.keys(ITEMS).filter((k) => m.inv[k] > 0);
+  const sale = eventsOn(state.day).some((e) => e.sale);
+  $('#main').innerHTML = `
+    <div class="section-title"><h2>我的背包</h2><small>${m.ate ? '今天吃过饭了' : '今天还没吃饭'}</small></div>
+    ${owned.length ? `<div class="items">${owned.map((k) => {
+      const it = ITEMS[k]; const eq = m.gear[k]; const usedToy = it.type === 'toy' && m.used['toy' + k];
+      const label = it.type === 'gear' ? (eq ? '脱下' : '穿上') : it.type === 'food' ? '吃' : it.type === 'toy' ? (usedToy ? '今天玩过了' : '玩') : '用';
+      return `<div class="item${eq ? ' equipped' : ''}"><div class="ico">${it.ico}</div><div class="nm">${it.n}${eq ? ' <span class="tag">穿着</span>' : ''}</div><div class="ds">${it.d}</div>
+        <div class="foot"><span class="qty">×${m.inv[k]}</span><button class="btn sm" data-act="use" data-v="${k}" ${usedToy ? 'disabled' : ''}>${label}</button></div></div>`;
+    }).join('')}</div>` : '<div class="empty">背包是空的。</div>'}
+    <div class="section-title"><h2>宠物店</h2><small>${sale ? '今天全场半价' : '送货上门，在哪都能买'}</small></div>
+    <div class="items">${Object.keys(ITEMS).map((k) => {
+      const it = ITEMS[k]; const p = priceOf(k);
+      const own = it.type === 'gear' && m.inv[k] > 0;
+      return `<div class="item"><div class="ico">${it.ico}</div><div class="nm">${it.n}</div><div class="ds">${it.d}</div>
+        <div class="foot"><span class="price">${p !== it.price ? `<s>${it.price}</s>` : ''}🪙 ${p}</span><button class="btn sm ghost" data-act="buy" data-v="${k}" ${own ? 'disabled' : ''}>${own ? '已拥有' : '买'}</button></div></div>`;
+    }).join('')}</div>`;
+}
+
+/* ---------- calendar tab ---------- */
+function renderCal() {
+  const [y, mo] = state.calMonth.split('-').map(Number);
+  const first = new Date(y, mo - 1, 1, 12);
+  const startIdx = first.getDay();
+  const cells = [];
+  for (let i = 0; i < 42; i++) { const d = new Date(y, mo - 1, 1 - startIdx + i, 12); cells.push(fmt(d)); }
+  const trimmed = cells.slice(35).every((c) => +c.slice(5, 7) !== mo) ? cells.slice(0, 35) : cells;
+  const sel = state.calSel;
+  const evs = eventsOn(sel);
+  const fiveDays = (d) => { const diff = (toDate(d) - toDate(state.day)) / 864e5; return diff >= 0 && diff < 5; };
+  $('#main').innerHTML = `
+    <div class="card">
+      <div class="cal-head"><button class="icon-btn" data-act="month" data-v="-1" aria-label="上个月">‹</button><h2>${y} 年 ${mo} 月</h2><button class="icon-btn" data-act="month" data-v="1" aria-label="下个月">›</button></div>
+      <div class="cal">${['日', '一', '二', '三', '四', '五', '六'].map((w) => `<div class="dow">${w}</div>`).join('')}
+      ${trimmed.map((c) => {
+        const e = eventsOn(c);
+        const cls = ['d', +c.slice(5, 7) !== mo ? 'out' : '', c === state.day ? 'today' : '', c === sel ? 'sel' : '', c < state.day ? 'past' : ''].join(' ');
+        const dots = e.slice(0, 3).map((x) => `<i class="${state.joined[x.id] ? 'j' : x.bday ? 'g' : ''}"></i>`).join('');
+        return `<button class="${cls}" data-act="cday" data-v="${c}" aria-label="${cnDate(c)}，${e.length} 个活动">${+c.slice(8)}<span class="dots">${dots}</span>${fiveDays(c) ? `<span class="wxs">${weather(c).i}</span>` : ''}</button>`;
+      }).join('')}</div>
+      <div class="legend"><span><i style="background:var(--blossom)"></i>活动</span><span><i style="background:var(--evergreen)"></i>已报名</span><span><i style="background:var(--gold)"></i>朋友生日</span><span>天气只预报 5 天</span></div>
+    </div>
+    <div class="section-title"><h2>${cnDate(sel)}</h2><small>${sel === state.day ? '今天' : sel < state.day ? '已经过去' : ''}</small></div>
+    ${evs.length ? evs.map(evCard).join('') : '<div class="empty">这天还没有活动。</div>'}
+    ${sel >= state.day ? `<button class="btn ghost" data-act="newev">在这天办一个活动</button>` : ''}
+    <div class="section-title"><h2>接下来两周</h2><small>${upcoming().length} 个</small></div>
+    ${upcoming().map(evCard).join('') || '<div class="empty">最近没有活动。</div>'}`;
+}
+function upcoming() { const out = []; for (let i = 1; i <= 14; i++) out.push(...eventsOn(addDays(state.day, i)).filter((e) => !e.weekly)); return out; }
+function evCard(e) {
+  const d = toDate(e.date);
+  const isToday = e.date === state.day, past = e.date < state.day;
+  const joined = state.joined[e.id], done = state.attended[e.id];
+  const fx = e.sale ? '' : fxLine({ fee: e.fee, h: e.h, p: e.p, e: 20 });
+  const L = LOCS[e.loc];
+  let btns = '';
+  if (e.sale) btns = isToday ? '<button class="btn sm" data-act="tab" data-v="items">去逛商店</button>' : '';
+  else if (done) btns = '<span class="tag">参加过了</span>';
+  else if (isToday) btns = state.me.loc === e.loc ? `<button class="btn sm" data-act="attend" data-v="${e.id}">现在参加</button>` : `<button class="btn sm ghost" data-act="go" data-v="${e.loc}">先去${L.name}</button>`;
+  else if (!past) btns = `<button class="btn sm ${joined ? 'ghost' : ''}" data-act="rsvp" data-v="${e.id}" data-d="${e.date}">${joined ? '取消报名' : '报名'}</button>`;
+  const who = e.invited ? e.invited.map((id) => dogById(id)).filter(Boolean).map((x) => x.name).join('、') : '';
+  return `<div class="ev"><div class="when"><b>${d.getDate()}</b><small>${d.getMonth() + 1}月 ${WEEK[d.getDay()]}</small></div>
+    <div class="grow"><div class="t">${esc(e.title)} ${joined && !done ? '<span class="tag">已报名</span>' : ''}${e.custom ? ' <span class="tag pink">我办的</span>' : ''}</div>
+    <div class="d">📍 ${L.name}${e.d ? ' · ' + esc(e.d) : ''}${who ? ' · 邀请了 ' + esc(who) : ''}</div>${fx}<div class="btns">${btns}</div></div></div>`;
+}
+function findEvent(id, date) { return eventsOn(date || state.day).find((e) => e.id === id); }
+
+/* ---------- stats tab ---------- */
+function spark(key, color) {
+  const h = state.hist.slice(-14);
+  if (h.length < 2) return `<svg viewBox="0 0 100 36"><line x1="0" y1="30" x2="100" y2="30" stroke="var(--line)"/></svg>`;
+  const vals = h.map((x) => x[key]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const P = vals.map((v, i) => [i / (vals.length - 1) * 96 + 2, 32 - (v - lo) / span * 26]);
+  const line = P.map((p) => p.map((n) => n.toFixed(1)).join(',')).join(' ');
+  const last = P[P.length - 1];
+  return `<svg viewBox="0 0 100 36" preserveAspectRatio="none"><line x1="0" y1="33" x2="100" y2="33" stroke="var(--line)"/><polygon points="2,33 ${line} 98,33" fill="${color}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/></svg>`;
+}
+function renderStats() {
+  const m = state.me;
+  const week = state.ledger.filter((l) => (toDate(state.day) - toDate(l.day)) / 864e5 < 7);
+  const inc = week.filter((l) => l.amt > 0).reduce((a, b) => a + b.amt, 0);
+  const out = week.filter((l) => l.amt < 0).reduce((a, b) => a + b.amt, 0);
+  const days = Math.round((toDate(state.day) - toDate(START)) / 864e5) + 1;
+  const mood = m.happiness >= 80 ? '超级开心' : m.happiness >= 55 ? '心情不错' : m.happiness >= 30 ? '有点闷闷不乐' : '很难过，需要朋友';
+  $('#main').innerHTML = `
+    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(m.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[m.breed].name} · 住在 Dogwood 第 ${days} 天</div><div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">编辑</button></div>
+    <div class="section-title"><h2>指数</h2><small>最近 14 天</small></div>
+    <div class="stat-grid">
+      <div class="stat"><span class="k">财务</span><span class="v" style="color:${m.coins < 0 ? 'var(--danger)' : 'var(--gold)'}">${m.coins}</span>${spark('c', 'var(--gold)')}<span class="s">金币</span></div>
+      <div class="stat"><span class="k">健康</span><span class="v" style="color:var(--health)">${m.health}</span>${spark('h', 'var(--health)')}<span class="s">满分 100</span></div>
+      <div class="stat"><span class="k">幸福</span><span class="v" style="color:var(--happy)">${m.happiness}</span>${spark('p', 'var(--happy)')}<span class="s">满分 100</span></div>
+    </div>
+    <div class="card">
+      <div class="section-title"><h2>财务</h2><small>近 7 天</small></div>
+      <div class="row" style="margin-top:6px"><div class="money-big${m.coins < 0 ? ' neg' : ''}">🪙 ${m.coins}</div></div>
+      <div class="fx" style="margin-top:6px"><span class="h">收入 +${inc}</span><span class="c">支出 ${out}</span></div>
+      <div class="ledger" style="margin-top:8px">${state.ledger.slice(0, 15).map((l) => `<div><span>${esc(l.desc)}<span class="dt">${cnDate(l.day)}</span></span><span class="amt ${l.amt >= 0 ? 'in' : 'out'}">${l.amt >= 0 ? '+' : ''}${l.amt}</span></div>`).join('')}</div>
+    </div>
+    <div class="card"><div class="section-title"><h2>生活小贴士</h2></div>
+      <ul class="tips" style="margin-top:8px">
+        <li>每天要吃一次饭，不然健康 -8。</li>
+        <li>每周一交 90 金币狗屋房租。去派克市场、苹果园或亚基马牧场打工赚钱。</li>
+        <li>Dogwood 冬天常下雨，没穿雨衣做户外活动会被淋湿，幸福会降。</li>
+        <li>报名的活动没去会扣幸福，朋友生日记得送礼物。</li>
+        <li>在外地过夜要付 35 金币住宿费。</li>
+      </ul></div>
+    <button class="btn ghost" data-act="reset" style="justify-self:start">重新开始游戏</button>`;
+}
+
+/* ---------- render ---------- */
+function render() {
+  renderTop(); renderTabs();
+  ({ map: renderMap, friends: renderFriends, items: renderItems, cal: renderCal, stats: renderStats })[state.tab]();
+  save();
+}
+
+/* ---------- actions ---------- */
+function needEnergy(n) { if (n > 0 && state.me.energy < n) { toast('体力不够了，回家睡一觉吧'); return false; } return true; }
+function bond(id, n) { const m = state.me; m.friends[id] = Math.min(100, (m.friends[id] || 0) + n); }
+
+const ACT = {
+  tab(d) { state.tab = d.v; $('#main').scrollTop = 0; render(); },
+  pick(d) { state.sel = d.v; render(); },
+  go(d) {
+    const m = state.me, L = LOCS[d.v]; if (m.loc === d.v) return;
+    const cost = Math.max(L.travel, LOCS[m.loc].travel);
+    if (!needEnergy(15)) return;
+    if (m.coins < cost) { toast(`路费要 ${cost} 金币，钱不够`); return; }
+    money(-cost, `路费：${LOCS[m.loc].name} → ${L.name}`);
+    m.energy = clamp(m.energy - 15); m.loc = d.v; state.sel = d.v;
+    toast(`到${L.name}啦！`); render();
+  },
+  do(d) {
+    const m = state.me, a = LOCS[m.loc].acts.find((x) => x.id === d.v); if (!a) return;
+    if (a.once && m.used[m.loc + a.id]) return;
+    if (!needEnergy(a.e)) return;
+    let c = a.c || 0; if (a.herd && BREEDS[m.breed].herding) c += a.herd;
+    if (c < 0 && m.coins < -c) { toast('金币不够'); return; }
+    const fx = { h: a.h, p: a.p, e: a.e };
+    let msg = a.t + ' 完成！';
+    const w = weather(state.day);
+    if (a.out && (w.k === 'rain' || w.k === 'snow')) {
+      if (m.gear.raincoat) { fx.p = (fx.p || 0) + 2; msg = '穿着黄雨衣踩水坑，开心！'; }
+      else { fx.p = -3; msg = '没穿雨衣，淋成了落汤狗…幸福 -3'; }
+    }
+    if (c) money(c, (c > 0 ? '打工：' : '') + a.t);
+    if (a.meal) m.ate = true;
+    apply(fx);
+    if (a.once) m.used[m.loc + a.id] = true;
+    if (a.herd && BREEDS[m.breed].herding) msg = '天生的牧羊犬！多赚 ' + a.herd + ' 金币';
+    toast(msg); render();
+  },
+  dog(d) {
+    const dg = dogById(d.v), m = state.me, f = m.friends[dg.id];
+    const where = dogWhere(dg, state.day);
+    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dg.name)}</h2><div class="muted" style="font-size:13px">${BREEDS[dg.breed].name} · 住在${dg.home}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">好感 ${f}</span>` : ''}</div></div>
+      <div class="fx"><span class="e">性格：${dg.trait}</span><span class="p">最爱：${ITEMS[dg.fav].ico} ${ITEMS[dg.fav].n}</span><span class="c">生日 ${+dg.bday.slice(0, 2)}月${+dg.bday.slice(3)}日</span></div>
+      <div class="muted" style="font-size:13px">今天在${LOCS[where].name}${where === state.me.loc ? '，就在你附近' : ''}。</div>
+      <div class="row">${f !== undefined ? `<button class="btn" data-act="play" data-v="${dg.id}">一起玩</button><button class="btn pink" data-act="gift" data-v="${dg.id}">送礼</button>` : `<button class="btn" data-act="add" data-v="${dg.id}">加好友</button>`}<button class="btn ghost" data-act="close">关闭</button></div>`);
+  },
+  add(d) { const dg = dogById(d.v); state.me.friends[dg.id] = 10; toast(`你和${dg.name}成为朋友了`); closeSheet(); render(); },
+  play(d) {
+    const dg = dogById(d.v), m = state.me;
+    if (dogWhere(dg, state.day) !== m.loc) { toast(`${dg.name}今天在${LOCS[dogWhere(dg, state.day)].name}，不在你附近`); return; }
+    if (m.used['play' + dg.id]) { toast(`今天已经和${dg.name}玩过了`); return; }
+    if (!needEnergy(10)) return;
+    apply({ e: 10, p: 6 }); bond(dg.id, 8 + (m.gear.bandana ? 4 : 0)); m.used['play' + dg.id] = true;
+    toast(`和${dg.name}玩了追尾巴！幸福 +6`); closeSheet(); render();
+  },
+  gift(d) {
+    const dg = dogById(d.v), m = state.me;
+    const owned = Object.keys(m.inv).filter((k) => m.inv[k] > 0 && !(ITEMS[k].type === 'gear' && m.gear[k]));
+    sheet(`<h2>送给${esc(dg.name)}什么？</h2><div class="muted" style="font-size:13px">${esc(dg.name)}最喜欢${ITEMS[dg.fav].ico} ${ITEMS[dg.fav].n}，送这个好感翻倍。</div>
+      ${owned.length ? `<div class="items">${owned.map((k) => `<button class="item" style="border:0;text-align:left" data-act="give" data-v="${dg.id}" data-k="${k}"><span class="ico">${ITEMS[k].ico}</span><span class="nm">${ITEMS[k].n}${k === dg.fav ? ' <span class="tag pink">最爱</span>' : ''}</span><span class="qty">×${m.inv[k]}</span></button>`).join('')}</div>` : '<div class="empty">背包里没有能送的东西，先去宠物店买点吧。</div>'}
+      <button class="btn ghost" data-act="close">取消</button>`);
+  },
+  give(d) {
+    const dg = dogById(d.v), m = state.me, k = d.k;
+    if (!(m.inv[k] > 0)) return;
+    m.inv[k]--; if (!m.inv[k]) delete m.inv[k];
+    const n = k === dg.fav ? 20 : 10;
+    bond(dg.id, n); apply({ p: 4 });
+    const bd = eventsOn(state.day).find((e) => e.friend === dg.id);
+    if (bd) { bond(dg.id, 10); toast(`生日礼物！${dg.name}超感动，好感 +${n + 10}`); }
+    else toast(`${dg.name}收到${ITEMS[k].n}，好感 +${n}`);
+    closeSheet(); render();
+  },
+  fview(d) { state.fview = d.v; render(); },
+  buy(d) {
+    const m = state.me, p = priceOf(d.v);
+    if (m.coins < p) { toast('金币不够'); return; }
+    money(-p, '宠物店：' + ITEMS[d.v].n); m.inv[d.v] = (m.inv[d.v] || 0) + 1;
+    toast(`买到了${ITEMS[d.v].n}`); render();
+  },
+  use(d) {
+    const m = state.me, it = ITEMS[d.v]; if (!(m.inv[d.v] > 0)) return;
+    if (it.type === 'gear') { m.gear[d.v] = !m.gear[d.v]; toast(m.gear[d.v] ? `穿上了${it.n}` : `脱下了${it.n}`); render(); return; }
+    if (it.type === 'toy') { if (m.used['toy' + d.v]) return; if (!needEnergy(5)) return; m.used['toy' + d.v] = true; apply({ p: it.p, h: it.h, e: 5 }); toast(`玩${it.n}好开心！`); render(); return; }
+    m.inv[d.v]--; if (!m.inv[d.v]) delete m.inv[d.v];
+    if (it.type === 'food') m.ate = true;
+    apply({ h: it.h, p: it.p });
+    toast(it.type === 'food' ? `吃了${it.n}，饱饱的` : `用了${it.n}`); render();
+  },
+  month(d) { const [y, mo] = state.calMonth.split('-').map(Number); const n = new Date(y, mo - 1 + +d.v, 1, 12); state.calMonth = fmt(n).slice(0, 7); render(); },
+  cday(d) { state.calSel = d.v; if (d.v.slice(0, 7) !== state.calMonth) state.calMonth = d.v.slice(0, 7); render(); },
+  rsvp(d) { if (state.joined[d.v]) { delete state.joined[d.v]; toast('已取消报名'); } else { state.joined[d.v] = true; toast('报名成功，记得当天去'); } render(); },
+  attend(d) {
+    const e = findEvent(d.v), m = state.me; if (!e || state.attended[e.id]) return;
+    if (m.loc !== e.loc) { toast(`要先去${LOCS[e.loc].name}`); return; }
+    if (!needEnergy(20)) return;
+    if (e.fee) { if (m.coins < e.fee) { toast('金币不够付报名费'); return; } money(-e.fee, '活动：' + e.title); }
+    let p = e.p || 0; const bonus = e.fest && m.gear.sweater ? 8 : 0; p += bonus;
+    apply({ e: 20, h: e.h, p });
+    state.attended[e.id] = true;
+    const met = [];
+    if (e.friend) { bond(e.friend, 12); met.push(dogById(e.friend).name); }
+    if (e.invited) e.invited.forEach((id) => { bond(id, 10); met.push(dogById(id).name); });
+    if (e.bond) {
+      const r = rng(hash(e.id));
+      const pool = DOGS.filter((x) => dogWhere(x, state.day) === e.loc);
+      for (let i = 0; i < e.bond && pool.length; i++) { const x = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (state.me.friends[x.id] === undefined) state.me.friends[x.id] = 10; else bond(x.id, 6); met.push(x.name); }
+    }
+    sheet(`<h2>${esc(e.title)}</h2><ul><li>幸福 +${p}${bonus ? '（圣诞毛衣加成 +8）' : ''}</li>${e.h ? `<li>健康 +${e.h}</li>` : ''}${met.length ? `<li>和 ${esc(met.join('、'))} 玩得很开心，好感上升</li>` : ''}</ul><button class="btn" data-act="close">好的</button>`);
+    render();
+  },
+  newev() {
+    const m = state.me;
+    const fr = Object.keys(m.friends).map((id) => dogById(id)).filter(Boolean);
+    sheet(`<h2>办一个活动</h2><form class="form" id="evform">
+      <label>活动名称<input type="text" id="ev-title" maxlength="24" value="${esc(m.name)}的雨天茶话会" required></label>
+      <label>日期<input type="date" id="ev-date" value="${state.calSel}" min="${state.day}" required></label>
+      <label>地点<select id="ev-loc">${Object.entries(LOCS).map(([k, l]) => `<option value="${k}">${l.name}</option>`).join('')}</select></label>
+      <label>邀请朋友（最多 6 个）</label>
+      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(x.name)}</button>`).join('') : '<span class="muted" style="font-size:13px">还没有朋友可以邀请。</span>'}</div>
+      <div class="row"><button class="btn" type="submit">创建并报名</button><button class="btn ghost" type="button" data-act="close">取消</button></div></form>`);
+    const box = $('#ev-friends');
+    box.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (!b) return; ev.stopPropagation(); const on = b.getAttribute('aria-pressed') === 'true'; if (!on && box.querySelectorAll('[aria-pressed="true"]').length >= 6) { toast('最多邀请 6 个朋友'); return; } b.setAttribute('aria-pressed', String(!on)); });
+    $('#evform').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const date = $('#ev-date').value; const title = $('#ev-title').value.trim();
+      if (!title) { toast('给活动起个名字吧'); return; }
+      if (!date || date < state.day) { toast('日期不能早于今天'); return; }
+      const invited = [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => +b.dataset.id);
+      const c = { id: 'c' + (state.seq++), date, title, loc: $('#ev-loc').value, p: 10 + invited.length * 2, custom: true, invited, d: '自己办的活动' };
+      state.custom.push(c); state.joined[c.id] = true; state.calSel = date; state.calMonth = date.slice(0, 7);
+      closeSheet(); toast(invited.length ? `已邀请 ${invited.length} 个朋友` : '活动创建好了'); render();
+    });
+  },
+  edit() {
+    const m = state.me;
+    sheet(`<h2>编辑我的狗狗</h2><form class="form" id="meform">
+      <div style="justify-self:center" id="me-prev">${ava(m.breed, 96, 'me', true)}</div>
+      <label>名字<input type="text" id="me-name" maxlength="12" value="${esc(m.name)}"></label>
+      <label>品种<select id="me-breed">${Object.entries(BREEDS).map(([k, b]) => `<option value="${k}" ${k === m.breed ? 'selected' : ''}>${b.name}${b.herding ? '（牧羊犬）' : ''}</option>`).join('')}</select></label>
+      <div class="row"><button class="btn" type="submit">保存</button><button class="btn ghost" type="button" data-act="close">取消</button></div></form>`);
+    $('#me-breed').addEventListener('change', (e) => { $('#me-prev').innerHTML = ava(e.target.value, 96, 'me', true); });
+    $('#meform').addEventListener('submit', (e) => { e.preventDefault(); m.name = $('#me-name').value.trim() || m.name; m.breed = $('#me-breed').value; closeSheet(); toast('保存好了'); render(); });
+  },
+  reset() { sheet(`<h2>重新开始？</h2><p class="muted" style="margin:0">金币、朋友、物品和活动都会清空，回到 2026 年 11 月 27 日。</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">确定重来</button><button class="btn ghost" data-act="close">取消</button></div>`); },
+  doreset() { state = newGame(); closeSheet(); render(); toast('欢迎来到 Dogwood'); },
+  close() { closeSheet(); },
+  sleep() {
+    const m = state.me, notes = [];
+    const before = { c: m.coins, h: m.health, p: m.happiness };
+    eventsOn(state.day).forEach((e) => { if (state.joined[e.id] && !state.attended[e.id]) { m.happiness = clamp(m.happiness - 4); notes.push(`错过了报名的「${e.title}」`); } });
+    if (!m.ate) { m.health = clamp(m.health - 8); m.happiness = clamp(m.happiness - 5); notes.push('今天没吃饭，肚子咕咕叫'); }
+    m.health = clamp(m.health - 2); m.happiness = clamp(m.happiness - 3);
+    if (m.loc !== 'dogwood') { money(-35, '住宿：' + LOCS[m.loc].name); notes.push(`在${LOCS[m.loc].name}住了一晚`); }
+    state.day = addDays(state.day, 1);
+    const dow = toDate(state.day).getDay();
+    if (dow === 1) { money(-90, '每周狗屋房租'); notes.push('交了这周的狗屋房租'); }
+    if (m.coins < 0) { m.happiness = clamp(m.happiness - 5); notes.push('欠钱了，有点焦虑'); }
+    const r = rng(hash('gift' + state.day));
+    Object.keys(m.friends).forEach((id) => {
+      if (m.friends[id] >= 50 && r() < 0.08) { const keys = ['bone', 'kibble', 'ball', 'salmon', 'squirrel']; const k = keys[Math.floor(r() * keys.length)]; m.inv[k] = (m.inv[k] || 0) + 1; notes.push(`${dogById(id).name}送来了${ITEMS[k].ico} ${ITEMS[k].n}`); }
+    });
+    if (m.health <= 0) { m.health = 50; money(-100, '紧急送医'); notes.push('身体撑不住，被送去了宠物医院'); }
+    m.energy = 100; m.ate = false; m.used = {};
+    state.calSel = state.day; state.calMonth = state.day.slice(0, 7);
+    state.hist.push({ day: state.day, c: m.coins, h: m.health, p: m.happiness }); if (state.hist.length > 60) state.hist.shift();
+    const w = weather(state.day);
+    const today = eventsOn(state.day).filter((e) => !e.weekly || state.joined[e.id]);
+    const delta = (a, b) => (b - a >= 0 ? '+' : '') + (b - a);
+    sheet(`<div class="row">${ava(m.breed, 56, 'me', true)}<div class="grow"><h2>早上好，${esc(m.name)}</h2><div class="muted" style="font-size:13px">${cnDate(state.day)} · ${w.i} ${w.n} ${w.t}°C</div></div></div>
+      <div class="fx"><span class="c">金币 ${delta(before.c, m.coins)}</span><span class="h">健康 ${delta(before.h, m.health)}</span><span class="p">幸福 ${delta(before.p, m.happiness)}</span><span class="e">体力回满</span></div>
+      <ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('') || '<li>平静的一夜</li>'}${w.k === 'rain' && !m.gear.raincoat ? '<li>今天下雨，出门记得穿雨衣</li>' : ''}${today.map((e) => `<li>今天有活动：${esc(e.title)}（${LOCS[e.loc].name}）</li>`).join('')}</ul>
+      <button class="btn" data-act="close">开始新的一天</button>`);
+    render();
+  }
+};
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.dataset.act === 'close' && el.classList.contains('sheet-bg') && e.target !== el) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  e.preventDefault(); fn(el.dataset);
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('g[data-act]')) { e.preventDefault(); ACT[e.target.dataset.act](e.target.dataset); }
+  if (e.key === 'Escape') closeSheet();
+});
+
+function start(data) {
+  state = (data && data.state) || load();
+  if (!state.me.friends) state.me.friends = {};
+  render();
+}
+if (window.claude && window.claude.hot) window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ state }));
+window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start(window.claude && window.claude.hot && window.claude.hot.data || {});
+})();
+</script>

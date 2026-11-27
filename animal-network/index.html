@@ -342,6 +342,14 @@ input[type="search"] { background: var(--seg-bg); }
 .faces { display: inline-flex; margin-right: 4px; }
 .faces .ava { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface); }
 .faces .ava:first-child { margin-left: 0; }
+.landing .btn.big, .btn.big { padding: 14px; font-size: 16px; width: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.list .dog-card .acct { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: inherit; }
+.list .dog-card .acct .name, .list .dog-card .acct .sub { display: block; }
+.chev { color: var(--muted); font-size: 22px; line-height: 1; }
+.forget { border: 0; background: none; color: var(--muted); font-size: 20px; width: 32px; height: 32px; border-radius: 50%; flex: 0 0 auto; }
+.back-btn { justify-self: start; border: 0; background: none; color: var(--tan); font-size: 17px; padding: 4px 0; }
+.login-code { font-size: 44px; font-weight: 700; letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums; padding: 8px 0; }
 ul.feed { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .toast { pointer-events: none; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -485,7 +493,8 @@ const SNAKE = [[-117.04,46.42],[-117.6,46.6],[-118.4,46.6],[-119.0,46.2]];
 const PEAKS = [[-121.81,48.78],[-121.76,46.85],[-122.19,46.19],[-121.49,46.2],[-121.1,48.1]];
 
 /* ---------- language ---------- */
-const LANG = () => (state && state.me && state.me.lang) || 'zh';
+let landingLang = null;
+const LANG = () => (state && state.me && state.me.lang) || landingLang || 'zh';
 const EN = () => LANG() === 'en';
 const T = (zh, en) => (EN() ? en : zh);
 const tx = (o, f) => (EN() && o[f + 'En'] !== undefined ? o[f + 'En'] : o[f]);
@@ -676,20 +685,50 @@ function newGame() {
   const d0 = today();
   return {
     v: 1, day: d0, joinDay: d0, tab: 'map', sel: 'dogwood', fview: 'mine', q: '', calMonth: d0.slice(0, 7), calSel: d0,
-    me: { name: '夏雨荷', nameEn: 'Shakira', lang: defaultLang(), breed: 'gsd', photo: 'xia', company: 'Dogwood', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
+    me: { name: '', nameEn: '', lang: landingLang || defaultLang(), breed: 'gsd', photo: null, company: 'Dogwood', dept: '工程部', bio: '', bday: '', profileDone: false, coins: 300, health: 80, happiness: 75, energy: 100, loc: 'dogwood', ate: false, inv: { kibble: 3, ball: 1 }, gear: {}, used: {}, friends: { 1: 30 } },
     custom: [], joined: {}, attended: {}, seq: 1, auth: null,
     ledger: [{ day: d0, desc: ['入职 Dogwood 的安家费', 'Dogwood signing bonus'], amt: 300 }],
     hist: [{ day: d0, c: 300, h: 80, p: 75 }]
   };
 }
 let state;
-function load() {
-  const hot = window.claude && window.claude.hot && window.claude.hot.data;
-  if (hot && hot.state) return hot.state;
-  try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) return s; } } catch (e) { /* storage unavailable */ }
-  return newGame();
+// Several dogs can live on one device. Each has its own save; the list remembers who they are for the welcome screen.
+const ACCTS_KEY = 'animal-network-accounts', CUR_KEY = 'animal-network-current';
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }
+};
+const saveKey = (id) => 'animal-network-save-' + id;
+function accounts() { try { return JSON.parse(store.get(ACCTS_KEY) || '[]'); } catch (e) { return []; } }
+function setAccounts(list) { store.set(ACCTS_KEY, JSON.stringify(list)); }
+function migrateOldSave() {
+  const raw = store.get(SAVE_KEY);
+  if (!raw) return;
+  try {
+    const s = JSON.parse(raw);
+    if (s && s.v === 1 && s.me) { s.acct = s.acct || 'a' + Date.now().toString(36); store.set(saveKey(s.acct), JSON.stringify(s)); remember(s); }
+  } catch (e) { /* unreadable old save */ }
+  store.set(SAVE_KEY, null);
 }
-function save() { state.savedAt = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } pushSoon(); }
+function remember(s) {
+  if (!s.me.profileDone) return;
+  const list = accounts().filter((a) => a.id !== s.acct);
+  list.unshift({ id: s.acct, name: s.me.name, nameEn: s.me.nameEn, breed: s.me.breed, photo: s.me.photo || null, company: s.me.company || 'Dogwood', day: s.day });
+  setAccounts(list);
+}
+function loadAccount(id) { try { const s = JSON.parse(store.get(saveKey(id)) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
+function load() {
+  const cur = store.get(CUR_KEY);
+  return cur ? loadAccount(cur) : null;
+}
+function save() {
+  if (!state) return;
+  state.savedAt = Date.now();
+  store.set(saveKey(state.acct), JSON.stringify(state));
+  store.set(CUR_KEY, state.acct);
+  remember(state);
+  pushSoon();
+}
 
 function money(amt, zh, en) {
   state.me.coins += amt;
@@ -718,10 +757,10 @@ function fxLine(o) {
 // (the same site that served it, or the address baked into the iOS build as window.AN_API_BASE).
 const NET = { base: null, online: false, inviteRequired: false, data: null, sig: '', timer: null, pushT: null, busy: false };
 class ApiError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
-async function api(method, path, body) {
+async function api(method, path, body, token) {
   const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
   try {
-    const res = await fetch(NET.base + path, { method, signal: ctl.signal, headers: { 'Content-Type': 'application/json', ...(state.auth ? { Authorization: 'Bearer ' + state.auth.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const res = await fetch(NET.base + path, { method, signal: ctl.signal, headers: { 'Content-Type': 'application/json', ...(token || (state && state.auth) ? { Authorization: 'Bearer ' + (token || state.auth.token) } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, j.error, j.message);
     return j;
@@ -781,7 +820,7 @@ async function joinServer(inviteCode) {
   await sync(true);
 }
 async function sync(force) {
-  if (!NET.online || !state.auth || NET.busy) return;
+  if (!state || !NET.online || !state.auth || NET.busy) return;
   NET.busy = true;
   try {
     const d = await api('GET', 'api/sync?day=' + state.day);
@@ -793,12 +832,13 @@ async function sync(force) {
   } finally { NET.busy = false; }
 }
 function softRender() {
+  if (!state) return;
   const a = document.activeElement;
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { renderTop(); return; }
   const y = $('#main').scrollTop; render(); $('#main').scrollTop = y;
 }
 function pushSoon() {
-  if (!NET.online || !state.auth) return;
+  if (!state || !NET.online || !state.auth) return;
   clearTimeout(NET.pushT);
   NET.pushT = setTimeout(() => {
     const { auth, ...game } = state;
@@ -820,7 +860,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
 }
 function sheet(html) { $('#layer').innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; }
-function closeSheet() { if ($('#onb') && state && !state.me.profileDone) return; $('#layer').innerHTML = ''; }
+function closeSheet() { if ($('#landing') || ($('#onb') && state && !state.me.profileDone)) return; $('#layer').innerHTML = ''; }
 
 /* ---------- header ---------- */
 function meter(label, v, color) { return `<div class="meter"><div class="lab"><span>${label}</span><span>${v}</span></div><div class="bar"><i style="width:${v}%;background:${color}"></i></div></div>`; }
@@ -1096,7 +1136,7 @@ function renderStats() {
         '报名的活动没去会扣幸福，朋友生日记得送礼物。',
         '在外地过夜要付 35 金币住宿费。'
       ]).map((x) => `<li>${x}</li>`).join('')}</ul></div>
-    <button class="btn ghost" data-act="reset" style="justify-self:start">${T('重新开始游戏', 'Start over')}</button>`;
+    <div class="row" style="flex-wrap:wrap">${NET.data ? `<button class="btn ghost" data-act="makeCode">${T('在其他手机登录', 'Sign in on another phone')}</button>` : ''}<button class="btn ghost" data-act="logout">${T('退出登录', 'Sign out')}</button><button class="btn ghost" data-act="reset">${T('重新开始游戏', 'Start over')}</button></div>`;
 }
 
 function shrinkPhoto(file, cb) {
@@ -1121,7 +1161,7 @@ function renderOnboard(edit, draft) {
   const v = draft || { name: m.name, nameEn: m.nameEn || '', breed: m.breed, dept: m.dept, company: m.company || 'Dogwood', bio: m.bio || '', bday: (m.bday && m.bday.length === 5) ? '2023-' + m.bday : '2023-04-12', photo: m.photo || null };
   let photo = v.photo;
   $('#layer').innerHTML = `<div class="onb" id="onb" role="dialog" aria-modal="true" aria-labelledby="onb-t"><div class="onb-in">
-    ${edit ? '' : heroHTML('Animal Network', T('欢迎来到西雅图', 'Welcome to Seattle'), T('夏雨荷、贝拉和朋友们已经在西雅图等你了。', 'Shakira, Bella and friends are waiting for you in Seattle.'), true)}
+    ${edit ? '' : `<button class="back-btn" type="button" data-act="cancelSignup">‹ ${T('返回', 'Back')}</button>`}
     <div class="eyebrow">${edit ? T('我的资料', 'My profile') : T('新手必做', 'Required first step')}</div>
     <h1 id="onb-t">${edit ? 'Edit Animal Profile' : 'Create Animal Profile'}</h1>
     ${edit ? '' : `<p class="muted" style="margin:0">${T('欢迎入职 Dogwood！先介绍一下你自己，完成后奖励 100 金币。', 'Welcome aboard! Introduce yourself and earn 100 coins.')}</p>`}
@@ -1131,8 +1171,8 @@ function renderOnboard(edit, draft) {
     <div class="photo-row"><label class="btn sm" for="onb-file">${T('上传狗狗照片', 'Upload a photo')}</label><input type="file" id="onb-file" accept="image/*"><button type="button" class="btn sm ghost" id="onb-nophoto">${T('用插画头像', 'Use a portrait instead')}</button></div>
     <form class="form" id="onbform">
       ${EN()
-        ? `<input type="hidden" id="onb-name" value="${esc(v.name)}"><label>Name<input type="text" id="onb-name-en" maxlength="24" value="${esc(v.nameEn)}"></label>`
-        : `<label>名字<input type="text" id="onb-name" maxlength="16" value="${esc(v.name)}"></label><input type="hidden" id="onb-name-en" value="${esc(v.nameEn)}">`}
+        ? `<input type="hidden" id="onb-name" value="${esc(v.name)}"><label>Name<input type="text" id="onb-name-en" maxlength="24" value="${esc(v.nameEn)}" placeholder="e.g. Shakira"></label>`
+        : `<label>名字<input type="text" id="onb-name" maxlength="16" value="${esc(v.name)}" placeholder="例如：夏雨荷"></label><input type="hidden" id="onb-name-en" value="${esc(v.nameEn)}">`}
       <label>${T('品种', 'Breed')}<select id="onb-breed">${Object.keys(BREEDS).map((k) => `<option value="${k}" ${k === v.breed ? 'selected' : ''}>${bn(k)}${BREEDS[k].herding ? T('（牧羊犬）', ' (herding)') : ''}</option>`).join('')}</select></label>
       <label>${T('公司名字', 'Company')}<select id="onb-company"><option value="Dogwood" selected>Dogwood</option></select></label>
       <label>${T('生日', 'Birthday')}<input type="date" id="onb-bday" value="${v.bday}"></label>
@@ -1244,6 +1284,7 @@ function endOfDay(notes) {
 }
 // The game day follows the real calendar. When the date changes, settle the days that passed and say good morning.
 function catchUp(show) {
+  if (!state) return false;
   const t = today();
   if (state.day >= t) { if (show) toast(T('今天还没结束，明天体力会回满', 'Today is not over yet. Energy refills tomorrow.')); return false; }
   const m = state.me, notes = [], before = { c: m.coins, h: m.health, p: m.happiness };
@@ -1473,7 +1514,45 @@ const ACT = {
   },
   edit() { renderOnboard(true); },
   reset() { sheet(`<h2>${T('重新开始？', 'Start over?')}</h2><p class="muted" style="margin:0">${T('这台设备上的金币、物品和进度都会清空，从今天重新开始。服务器上的同事和好友关系不受影响。', 'Coins, items and progress on this device will be cleared and you start fresh today. Your coworkers and friendships on the server stay.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">${T('确定重来', 'Start over')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`); },
-  doreset() { const lang = state.me.lang; state = newGame(); state.me.lang = lang; closeSheet(); render(); toast(T('欢迎来到西雅图', 'Welcome to Seattle')); },
+  doreset() { const lang = state.me.lang, acct = state.acct, auth = state.auth; state = newGame(); state.me.lang = lang; state.acct = acct; state.auth = auth; closeSheet(); render(); toast(T('欢迎来到西雅图', 'Welcome to Seattle')); },
+  logout() { save(); landingLang = LANG(); signOut(); },
+  login(d) { const s = loadAccount(d.v); if (!s) { setAccounts(accounts().filter((a) => a.id !== d.v)); showLanding(); return; } state = s; $('#layer').innerHTML = ''; enter(); },
+  signup() { state = newGame(); state.acct = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); $('#layer').innerHTML = ''; enter(); },
+  cancelSignup() { if (state && !state.me.profileDone) store.set(saveKey(state.acct), null); landingLang = LANG(); signOut(); },
+  landingLang(d) { landingLang = d.v; showLanding(); },
+  forget(d) {
+    sheet(`<h2>${T('从这台设备移除？', 'Remove from this device?')}</h2><p class="muted" style="margin:0">${T('这台设备上的存档会删掉。连过服务器的狗狗，以后可以用登录码再登录回来。', 'The save on this device is deleted. Dogs that were on a server can sign back in with a code later.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doForget" data-v="${d.v}">${T('移除', 'Remove')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`);
+  },
+  doForget(d) { store.set(saveKey(d.v), null); setAccounts(accounts().filter((a) => a.id !== d.v)); showLanding(); },
+  async makeCode() {
+    const r = await act(api('POST', 'api/login-code'));
+    if (!r) return;
+    sheet(`<h2>${T('在其他手机登录', 'Sign in on another phone')}</h2><p class="muted" style="margin:0">${T('在新手机上打开 Animal Network，点「用登录码登录」，输入：', 'Open Animal Network on the new phone, tap "Sign in with a code" and enter:')}</p><div class="login-code">${r.code.slice(0, 3)} ${r.code.slice(3)}</div><p class="muted" style="margin:0;font-size:13px">${T('10 分钟内有效，只能用一次。', 'Works once, for 10 minutes.')}</p><button class="btn" data-act="close">${T('好的', 'Done')}</button>`);
+  },
+  codeLogin() {
+    sheet(`<h2>${T('用登录码登录', 'Sign in with a code')}</h2><p class="muted" style="margin:0">${T('在已经登录的手机上打开「我的 → 在其他手机登录」，拿到 6 位登录码。', 'On a phone that is already signed in, open Me → Sign in on another phone to get a 6-digit code.')}</p>
+      <form class="form" id="codeform"><input type="text" id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" style="font-size:28px;letter-spacing:.2em;text-align:center"><div class="row"><button class="btn" type="submit">${T('登录', 'Sign in')}</button><button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button></div></form>`);
+    $('#codeform').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = $('#login-code').value.replace(/\D/g, '');
+      if (code.length !== 6) { toast(T('登录码是 6 位数字', 'The code has 6 digits')); return; }
+      try {
+        const j = await api('POST', 'api/login', { code });
+        const me = await api('GET', 'api/me', null, j.token);
+        let st = me.state;
+        if (!st) {
+          const sy = await api('GET', 'api/sync?day=' + today(), null, j.token);
+          const pl = sy.players.find((x) => x.id === j.id) || {};
+          st = newGame();
+          Object.assign(st.me, { name: pl.name || '', nameEn: pl.nameEn || '', breed: pl.breed || 'gsd', company: pl.company || 'Dogwood', bio: pl.bio || '', bday: pl.bday || '', photo: pl.photo ? NET.base + pl.photo : null, profileDone: true });
+        }
+        const known = accounts().find((a) => loadAccount(a.id) && (loadAccount(a.id).auth || {}).id === j.id);
+        st.acct = known ? known.id : (st.acct || 'a' + Date.now().toString(36));
+        st.auth = { token: j.token, id: j.id };
+        state = st; $('#layer').innerHTML = ''; save(); enter();
+      } catch (err) { toast(err.code === 'bad_code' ? T('登录码不对或已过期', 'That code is wrong or has expired') : err.code === 'too_many_tries' ? T('试了太多次，等几分钟再试', 'Too many tries. Wait a few minutes.') : T('连不上服务器，稍后再试', 'Cannot reach the server. Try again soon.')); }
+    });
+  },
   close() { closeSheet(); },
   profile() { renderOnboard(state.me.profileDone); },
   sleep() { catchUp(true); }
@@ -1490,17 +1569,42 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
 });
 
-async function start(data) {
-  state = (data && data.state) || load();
+/* ---------- welcome screen ---------- */
+function showLanding() {
+  const list = accounts();
+  const sub = (a) => `${bn(a.breed)} · ${esc(a.company || 'Dogwood')}`;
+  $('#layer').innerHTML = `<div class="onb landing" id="landing" role="dialog" aria-modal="true" aria-labelledby="land-t"><div class="onb-in">
+    <div class="row" style="justify-content:space-between"><span class="eyebrow">Animal Network</span>
+      <div class="seg" style="width:120px" role="group" aria-label="Language"><button type="button" data-act="landingLang" data-v="zh" aria-pressed="${!EN()}">中文</button><button type="button" data-act="landingLang" data-v="en" aria-pressed="${EN()}">EN</button></div></div>
+    ${heroHTML('Animal Network', T('欢迎来到西雅图', 'Welcome to Seattle'), T('在 Dogwood 上班的狗狗们，下班后都住在这里。', 'The dogs who work at Dogwood all live here after hours.'), true)}
+    <h1 id="land-t" class="sr-only">Animal Network</h1>
+    ${list.length ? `<div class="section-title"><h2>${T('这台设备上的狗狗', 'Dogs on this device')}</h2><small>${T('点一下继续玩', 'Tap to continue')}</small></div>
+      <div class="list">${list.map((a) => `<div class="dog-card"><button class="acct" data-act="login" data-v="${a.id}">${ava(a.breed, 52, a.id, false, a.photo ? (PHOTOS[a.photo] || a.photo) : null)}<span class="grow"><span class="name">${esc((EN() ? a.nameEn : a.name) || a.name || a.nameEn)}</span><span class="sub">${sub(a)}</span></span><span class="chev" aria-hidden="true">›</span></button><button class="forget" data-act="forget" data-v="${a.id}" aria-label="${T('移除', 'Remove')}">×</button></div>`).join('')}</div>` : ''}
+    <button class="btn big" data-act="signup">${list.length ? T('再创建一只狗狗', 'Create another dog') : T('创建我的狗狗', 'Create my dog')}</button>
+    ${NET.online ? `<button class="btn ghost big" data-act="codeLogin">${T('用登录码登录', 'Sign in with a code')}</button><p class="muted" style="margin:0;font-size:13px;text-align:center">${T('在别的手机上玩过？在那台手机的「我的」里拿登录码。', 'Played on another phone? Get a code from Me on that phone.')}</p>` : ''}
+  </div></div>`;
+}
+function signOut() {
+  clearInterval(NET.timer); clearTimeout(NET.pushT);
+  state = null; NET.data = null; NET.sig = '';
+  store.set(CUR_KEY, null);
+  $('#top').innerHTML = ''; $('#main').innerHTML = ''; $('#tabs').innerHTML = '';
+  showLanding();
+}
+// Opens the game for the dog in `state`: catch up on missed days, then join and sync with coworkers.
+async function enter() {
+  if (!state.acct) state.acct = 'a' + Date.now().toString(36);
   if (!state.me.friends) state.me.friends = {};
-  if (!state.me.lang) state.me.lang = 'zh';
-  if (!state.me.nameEn) state.me.nameEn = state.me.name === '夏雨荷' ? 'Shakira' : state.me.name;
+  if (!state.me.lang) state.me.lang = landingLang || 'zh';
+  if (state.me.nameEn === undefined || state.me.nameEn === '' && state.me.profileDone) state.me.nameEn = state.me.name === '夏雨荷' ? 'Shakira' : state.me.name;
   if (state.me.photo === undefined) state.me.photo = state.me.name === '夏雨荷' && state.me.breed === 'gsd' ? 'xia' : null;
   if (state.me.profileDone === undefined) { state.me.profileDone = false; if (state.me.name === '阿德') state.me.name = '夏雨荷'; }
   if (!state.joinDay) state.joinDay = state.day;
   if (state.day > today()) state.day = today();
+  const mine = state;
   render();
-  await probe();
+  await NET.probed;
+  if (state !== mine) return;
   if (NET.online && !state.me.profileDone && $('#onb')) {
     const v = (id) => ($(id) || {}).value || '';
     renderOnboard(false, { name: v('#onb-name'), nameEn: v('#onb-name-en'), breed: v('#onb-breed') || state.me.breed, company: v('#onb-company') || state.me.company || 'Dogwood', bio: v('#onb-bio'), bday: v('#onb-bday'), photo: state.me.photo || null });
@@ -1508,15 +1612,26 @@ async function start(data) {
   if (NET.online && state.auth) {
     try {
       const me = await api('GET', 'api/me');
-      if (me.state && (me.state.savedAt || 0) > (state.savedAt || 0)) { const auth = state.auth; state = me.state; state.auth = auth; }
+      if (me.state && (me.state.savedAt || 0) > (state.savedAt || 0)) { const { auth, acct } = state; state = me.state; state.auth = auth; state.acct = acct; }
     } catch (e) { if (e.status === 401) state.auth = null; }
   }
   if (NET.online && !state.auth && state.me.profileDone && !NET.inviteRequired) { try { await joinServer(''); } catch (e) { /* stays solo until joined */ } }
   catchUp(false);
   await sync(true);
+  if (state !== mine && state.acct !== mine.acct) return;
   render();
   if (NET.online) startSync();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { catchUp(false); sync(); } });
+}
+async function start(data) {
+  migrateOldSave();
+  NET.probed = probe();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state) { catchUp(false); sync(); } });
+  state = (data && data.state) || load();
+  if (state) return enter();
+  landingLang = defaultLang();
+  showLanding();
+  await NET.probed;
+  if (!state && $('#landing')) showLanding();
 }
 if (window.claude && window.claude.hot) window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ state }));
 window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start(window.claude && window.claude.hot && window.claude.hot.data || {});

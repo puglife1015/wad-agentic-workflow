@@ -79,6 +79,19 @@ test('two coworkers become friends, play, trade gifts and share an event', async
   assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
 });
 
+test('a login code signs the same dog in on a second phone', async () => {
+  const first = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Momo', breed: 'shiba' })).body;
+  const { code } = (await api('POST', '/api/login-code', null, first.token)).body;
+  assert.match(code, /^\d{6}$/);
+  assert.equal((await api('POST', '/api/login', { code: '000000' === code ? '111111' : '000000' })).status, 401);
+  const second = (await api('POST', '/api/login', { code })).body;
+  assert.equal(second.id, first.id);
+  assert.notEqual(second.token, first.token);
+  assert.equal((await api('GET', '/api/me', null, second.token)).body.id, first.id);
+  assert.equal((await api('GET', '/api/me', null, first.token)).status, 200);
+  assert.equal((await api('POST', '/api/login', { code })).status, 401);
+});
+
 test('rejects bad input', async () => {
   const p = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Rex', breed: 'gsd' })).body;
   assert.equal((await api('POST', '/api/join', { inviteCode: 'woof', name: '', breed: 'gsd' })).status, 400);

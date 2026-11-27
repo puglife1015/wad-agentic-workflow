@@ -67,6 +67,14 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tokens (
+    token_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS login_codes (
+    code TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
+  );
+`);
 try { db.exec("ALTER TABLE players ADD COLUMN company TEXT NOT NULL DEFAULT 'Dogwood'"); } catch (e) { /* column already there */ }
 
 /* ---------- helpers ---------- */
@@ -120,7 +128,9 @@ function auth(req) {
   const h = req.headers.authorization || '';
   const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
   if (!tok) throw new HttpError(401, 'no_token');
-  const p = db.prepare('SELECT * FROM players WHERE token_hash = ?').get(sha(tok));
+  const h2 = sha(tok);
+  const p = db.prepare('SELECT p.* FROM tokens t JOIN players p ON p.id = t.player_id WHERE t.token_hash = ?').get(h2)
+    || db.prepare('SELECT * FROM players WHERE token_hash = ?').get(h2);
   if (!p) throw new HttpError(401, 'bad_token');
   db.prepare('UPDATE players SET seen_at = ? WHERE id = ?').run(now(), p.id);
   return p;
@@ -142,8 +152,33 @@ route('POST', '/api/join', ({ body }) => {
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
     .run(id, sha(token), p.name, p.name_en, p.breed, p.dept || '', p.bio || '', p.bday || '', p.lang || 'zh', p.photo || null, t, t, t);
   if (p.company) db.prepare('UPDATE players SET company = ? WHERE id = ?').run(p.company, id);
+  db.prepare('INSERT INTO tokens (token_hash, player_id, created_at) VALUES (?, ?, ?)').run(sha(token), id, t);
   feed(id, 'join', {});
   return { token, id };
+});
+
+// Signing in on another phone: a signed-in device makes a short code, the new device trades it for its own token.
+route('POST', '/api/login-code', ({ me }) => {
+  db.prepare('DELETE FROM login_codes WHERE player_id = ? OR expires_at < ?').run(me.id, now());
+  let code;
+  do { code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'); } while (db.prepare('SELECT 1 FROM login_codes WHERE code = ?').get(code));
+  const expiresAt = now() + 10 * 60 * 1000;
+  db.prepare('INSERT INTO login_codes (code, player_id, expires_at) VALUES (?, ?, ?)').run(code, me.id, expiresAt);
+  return { code, expiresAt };
+});
+const attempts = new Map();
+route('POST', '/api/login', ({ body, ip }) => {
+  const a = attempts.get(ip) || { n: 0, t: now() };
+  if (now() - a.t > 10 * 60 * 1000) { a.n = 0; a.t = now(); }
+  if (++a.n > 20) throw new HttpError(429, 'too_many_tries', 'Too many tries. Wait a few minutes.');
+  attempts.set(ip, a);
+  const code = str(body.code, 6);
+  const row = db.prepare('SELECT * FROM login_codes WHERE code = ? AND expires_at > ?').get(code, now());
+  if (!row) throw new HttpError(401, 'bad_code', 'That code is wrong or has expired');
+  db.prepare('DELETE FROM login_codes WHERE code = ?').run(code);
+  const token = crypto.randomBytes(24).toString('base64url');
+  db.prepare('INSERT INTO tokens (token_hash, player_id, created_at) VALUES (?, ?, ?)').run(sha(token), row.player_id, now());
+  return { token, id: row.player_id };
 });
 
 route('GET', '/api/me', ({ me }) => ({ id: me.id, state: me.state ? JSON.parse(me.state) : null }));
@@ -293,7 +328,7 @@ route('DELETE', '/api/events/:id', ({ me, params }) => {
 });
 
 /* ---------- http plumbing ---------- */
-const PUBLIC = new Set(['/api/health', '/api/join']);
+const PUBLIC = new Set(['/api/health', '/api/join', '/api/login']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 
 function send(res, status, obj, extra) {
@@ -335,7 +370,7 @@ const server = http.createServer(async (req, res) => {
     const params = r.re.exec(url.pathname).groups || {};
     const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
     const me = PUBLIC.has(url.pathname) || url.pathname.startsWith('/api/photos/') ? null : auth(req);
-    const out = r.handler({ me, body, params, query: Object.fromEntries(url.searchParams) });
+    const out = r.handler({ me, body, params, query: Object.fromEntries(url.searchParams), ip: req.socket.remoteAddress });
     if (out && out.raw) { res.writeHead(200, { 'Content-Type': out.type, 'Cache-Control': out.cache || 'no-store' }); return res.end(out.raw); }
     send(res, 200, out);
   } catch (e) {

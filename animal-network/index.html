@@ -937,7 +937,7 @@ function renderFriends() {
   const online = !!NET.data;
   const heroText = online ? T(`已有 ${reals.length + 1} 位同事加入 Animal Network，你认识了 ${nf} 位。`, `${reals.length + 1} coworkers have joined Animal Network. You know ${nf}.`) : T(`公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`, `${DOGS.length + 1} coworkers at the company. You know ${nf} so far.`);
   $('#main').innerHTML = `
-    ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('朋友', 'Friends'), heroText)}
+    ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('朋友', 'Friends'), heroText, true)}
     <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">${T('我的朋友', 'Friends')} ${nf}</button>${online ? `<button aria-pressed="${state.fview === 'real'}" data-act="fview" data-v="real">${T('同事', 'Coworkers')} ${reals.length}</button>` : ''}<button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">${online ? T('小镇居民', 'Town dogs') : T('全部同事', 'All coworkers')} ${DOGS.length}</button></div>
     <input id="fq" type="search" placeholder="${T('搜名字、品种、部门或街区，比如 柯基 / 设计部', 'Search name, breed, team or neighborhood, e.g. Corgi / Design')}" value="${esc(state.q)}" aria-label="${T('搜索狗狗', 'Search dogs')}">
     <div class="list">${list.length ? list.map(dogRow).join('') : `<div class="empty">${state.fview === 'real' ? T('还没有别的同事加入。把这个 App 发给他们吧。', 'No other coworkers yet. Send them the app.') : state.fview === 'mine' && !q ? T('还没有朋友，去「同事」或「小镇居民」里认识一下吧。', 'No friends yet. Meet some coworkers or town dogs.') : T('没找到这只狗狗。', 'No dog matches that search.')}</div>`}</div>`;

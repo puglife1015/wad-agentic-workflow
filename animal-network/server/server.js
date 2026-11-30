@@ -22,6 +22,7 @@ const WEB_DIR = process.env.WEB_DIR || path.join(__dirname, '..', 'www');
 const MAX_BODY = 400 * 1024;
 const ITEMS = ['kibble', 'salmon', 'bone', 'vitamins', 'ball', 'frisbee', 'squirrel', 'raincoat', 'sweater', 'bandana'];
 const BREEDS = ['gsd', 'aussie', 'corgi', 'shiba', 'golden', 'lab', 'yellowlab', 'husky', 'border', 'beagle', 'frenchie', 'samoyed', 'poodle', 'dachshund', 'pom', 'bernese', 'schnauzer', 'dalmatian'];
+const LOC_NAMES = { dogwood: ['西雅图', 'Seattle'], tacoma: ['塔科马', 'Tacoma'], olympic: ['奥林匹克半岛', 'Olympic Peninsula'], sanjuan: ['圣胡安群岛', 'San Juan Islands'], bellingham: ['贝灵汉', 'Bellingham'], leavenworth: ['莱文沃斯', 'Leavenworth'], wenatchee: ['韦纳奇', 'Wenatchee'], yakima: ['亚基马', 'Yakima'], rainier: ['雷尼尔山', 'Mount Rainier'], longbeach: ['长滩半岛', 'Long Beach'], spokane: ['斯波坎', 'Spokane'], walla: ['瓦拉瓦拉', 'Walla Walla'] };
 const LOCS = ['dogwood', 'tacoma', 'olympic', 'sanjuan', 'bellingham', 'leavenworth', 'wenatchee', 'yakima', 'rainier', 'longbeach', 'spokane', 'walla'];
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -75,6 +76,7 @@ db.exec(`
     code TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
   );
 `);
+try { db.exec('ALTER TABLE players ADD COLUMN cal_token TEXT'); } catch (e) { /* column already there */ }
 try { db.exec("ALTER TABLE players ADD COLUMN company TEXT NOT NULL DEFAULT 'Dogwood'"); } catch (e) { /* column already there */ }
 
 /* ---------- helpers ---------- */
@@ -320,6 +322,62 @@ route('POST', '/api/events/:id/attend', ({ me, params, body }) => {
   feed(me.id, 'attend', { event: 'srv' + e.id, title: e.title });
   return { ok: true, met: others };
 });
+/* ---------- calendar subscription ----------
+   Each player gets a private iCalendar feed. Subscribed once in Apple Calendar (or Google/Outlook), it keeps
+   their signed-up and hosted events and their friends' birthdays in the phone's own calendar. */
+function calToken(me, reset) {
+  if (me.cal_token && !reset) return me.cal_token;
+  const t = crypto.randomBytes(18).toString('base64url');
+  db.prepare('UPDATE players SET cal_token = ? WHERE id = ?').run(t, me.id);
+  return t;
+}
+route('GET', '/api/me/calendar', ({ me }) => ({ path: `api/cal/${calToken(me)}.ics` }));
+route('POST', '/api/me/calendar/reset', ({ me }) => ({ path: `api/cal/${calToken(me, true)}.ics` }));
+
+const icsEsc = (v) => String(v).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function icsFold(line) {
+  // Lines are limited to 75 octets; continuation lines start with a space. Never split a UTF-8 character.
+  const out = []; let cur = ''; let bytes = 0;
+  for (const ch of line) {
+    const n = Buffer.byteLength(ch);
+    if (bytes + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
+    cur += ch; bytes += n;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+const icsDate = (d) => d.replace(/-/g, '');
+const nextDay = (d) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+route('GET', '/api/cal/:file', ({ params }) => {
+  const m = /^([A-Za-z0-9_-]{16,64})\.ics$/.exec(params.file);
+  const me = m && db.prepare('SELECT * FROM players WHERE cal_token = ?').get(m[1]);
+  if (!me) throw new HttpError(404, 'no_calendar');
+  const en = me.lang === 'en';
+  const name = (p) => (en ? p.name_en || p.name : p.name || p.name_en);
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dogwood//Animal Network//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${icsEsc('Animal Network · ' + name(me))}`, 'X-WR-TIMEZONE:America/Los_Angeles', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+  const events = db.prepare(`SELECT e.*, p.name AS host_name, p.name_en AS host_name_en, (SELECT COUNT(*) FROM rsvps r2 WHERE r2.event_id = e.id) AS going
+    FROM events e JOIN rsvps r ON r.event_id = e.id AND r.player_id = ? JOIN players p ON p.id = e.host ORDER BY e.date`).all(me.id);
+  for (const e of events) {
+    const where = (LOC_NAMES[e.loc] || [e.loc, e.loc])[en ? 1 : 0];
+    const host = e.host === me.id ? (en ? 'you' : '你') : name({ name: e.host_name, name_en: e.host_name_en });
+    const desc = en ? `Hosted by ${host} · ${e.going} going · Animal Network` : `${host}发起 · ${e.going} 人报名 · Animal Network`;
+    L.push('BEGIN:VEVENT', `UID:event-${e.id}@animal-network`, `DTSTAMP:${stamp(e.created_at)}`, `DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(nextDay(e.date))}`,
+      `SUMMARY:${icsEsc(e.title)}`, `LOCATION:${icsEsc(where + (en ? ', Washington' : '，华盛顿州'))}`, `DESCRIPTION:${icsEsc(desc)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  }
+  const friends = db.prepare(`SELECT p.* FROM friends f JOIN players p ON p.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END WHERE f.a = ? OR f.b = ?`).all(me.id, me.id, me.id);
+  const year = new Date().getUTCFullYear();
+  for (const f of friends) {
+    if (!/^\d{2}-\d{2}$/.test(f.bday || '')) continue;
+    const d = `${year}-${f.bday}`;
+    L.push('BEGIN:VEVENT', `UID:bday-${f.id}@animal-network`, `DTSTAMP:${stamp(f.created_at)}`, `DTSTART;VALUE=DATE:${icsDate(d)}`, `DTEND;VALUE=DATE:${icsDate(nextDay(d))}`,
+      'RRULE:FREQ=YEARLY', `SUMMARY:${icsEsc(en ? `${name(f)}'s birthday` : `${name(f)}的生日`)}`, `DESCRIPTION:${icsEsc(en ? 'Send a gift in Animal Network for extra friendship.' : '在 Animal Network 里送个礼物，好感加倍。')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return { raw: Buffer.from(L.map(icsFold).join('\r\n') + '\r\n'), type: 'text/calendar; charset=utf-8', cache: 'no-cache' };
+});
+
 route('DELETE', '/api/events/:id', ({ me, params }) => {
   const e = eventId(params.id);
   if (e.host !== me.id) throw new HttpError(403, 'not_host');
@@ -369,7 +427,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const params = r.re.exec(url.pathname).groups || {};
     const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
-    const me = PUBLIC.has(url.pathname) || url.pathname.startsWith('/api/photos/') ? null : auth(req);
+    const me = PUBLIC.has(url.pathname) || url.pathname.startsWith('/api/photos/') || url.pathname.startsWith('/api/cal/') ? null : auth(req);
     const out = r.handler({ me, body, params, query: Object.fromEntries(url.searchParams), ip: req.socket.remoteAddress });
     if (out && out.raw) { res.writeHead(200, { 'Content-Type': out.type, 'Cache-Control': out.cache || 'no-store' }); return res.end(out.raw); }
     send(res, 200, out);

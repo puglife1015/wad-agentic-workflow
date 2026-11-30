@@ -92,6 +92,36 @@ test('a login code signs the same dog in on a second phone', async () => {
   assert.equal((await api('POST', '/api/login', { code })).status, 401);
 });
 
+test('the calendar feed carries signed-up events and friends\' birthdays for Apple Calendar', async () => {
+  const host = (await api('POST', '/api/join', { inviteCode: 'woof', name: '夏雨荷', nameEn: 'Shakira', breed: 'gsd', bday: '04-12', lang: 'zh' })).body;
+  const guest = (await api('POST', '/api/join', { inviteCode: 'woof', name: '贝拉', nameEn: 'Bella', breed: 'aussie', bday: '12-09', lang: 'en' })).body;
+  await api('POST', '/api/friends/request', { to: guest.id }, host.token);
+  await api('POST', '/api/friends/accept', { from: host.id }, guest.token);
+  const ev = (await api('POST', '/api/events', { title: '家庭聚餐, 周六见', date: '2026-12-12', loc: 'rainier' }, host.token)).body;
+  await api('POST', `/api/events/${ev.id}/rsvp`, { going: true }, guest.token);
+  const other = (await api('POST', '/api/events', { title: 'Not for Bella', date: '2026-12-13', loc: 'dogwood' }, host.token)).body;
+
+  const { path: feed } = (await api('GET', '/api/me/calendar', null, guest.token)).body;
+  assert.match(feed, /^api\/cal\/[A-Za-z0-9_-]+\.ics$/);
+  const res = await fetch(base + '/' + feed);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /^text\/calendar/);
+  const ics = await res.text();
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n') && ics.endsWith('END:VCALENDAR\r\n'));
+  assert.ok(ics.includes('SUMMARY:家庭聚餐\\, 周六见'));
+  assert.ok(ics.includes('DTSTART;VALUE=DATE:20261212') && ics.includes('DTEND;VALUE=DATE:20261213'));
+  assert.ok(ics.includes('LOCATION:Mount Rainier\\, Washington'));
+  assert.ok(!ics.includes('Not for Bella'));
+  assert.ok(ics.includes("SUMMARY:Shakira's birthday") && ics.includes('RRULE:FREQ=YEARLY'));
+  for (const line of ics.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, 'line too long: ' + line);
+  void other;
+
+  const { path: fresh } = (await api('POST', '/api/me/calendar/reset', null, guest.token)).body;
+  assert.notEqual(fresh, feed);
+  assert.equal((await fetch(base + '/' + feed)).status, 404);
+  assert.equal((await fetch(base + '/api/cal/nope.ics')).status, 404);
+});
+
 test('rejects bad input', async () => {
   const p = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Rex', breed: 'gsd' })).body;
   assert.equal((await api('POST', '/api/join', { inviteCode: 'woof', name: '', breed: 'gsd' })).status, 400);

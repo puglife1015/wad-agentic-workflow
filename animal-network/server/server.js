@@ -76,6 +76,10 @@ db.exec(`
     code TEXT PRIMARY KEY, player_id TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
   );
 `);
+for (const col of ["start_time TEXT NOT NULL DEFAULT ''", "end_time TEXT NOT NULL DEFAULT ''", "address TEXT NOT NULL DEFAULT ''", "notes TEXT NOT NULL DEFAULT ''",
+  'reminder INTEGER', "tz TEXT NOT NULL DEFAULT 'America/Los_Angeles'", 'seq INTEGER NOT NULL DEFAULT 0', 'updated_at INTEGER']) {
+  try { db.exec('ALTER TABLE events ADD COLUMN ' + col); } catch (e) { /* column already there */ }
+}
 try { db.exec('ALTER TABLE players ADD COLUMN cal_token TEXT'); } catch (e) { /* column already there */ }
 try { db.exec("ALTER TABLE players ADD COLUMN company TEXT NOT NULL DEFAULT 'Dogwood'"); } catch (e) { /* column already there */ }
 
@@ -224,7 +228,7 @@ route('GET', '/api/sync', ({ me, query }) => {
   const outgoing = db.prepare('SELECT to_id AS id FROM requests WHERE from_id = ?').all(me.id).map((r) => r.id);
   const gifts = db.prepare('SELECT id, from_id AS "from", item, day, created_at AS at FROM gifts WHERE to_id = ? AND claimed = 0').all(me.id);
   const playedToday = db.prepare('SELECT a, b FROM plays WHERE day = ? AND (a = ? OR b = ?)').all(day, me.id, me.id).map((r) => (r.a === me.id ? r.b : r.a));
-  const events = db.prepare(`SELECT e.id, e.host, e.title, e.date, e.loc,
+  const events = db.prepare(`SELECT e.id, e.host, e.title, e.date, e.loc, e.start_time AS start, e.end_time AS end, e.address, e.notes, e.reminder, e.tz,
       (SELECT json_group_array(player_id) FROM rsvps r WHERE r.event_id = e.id) AS going,
       (SELECT json_group_array(player_id) FROM rsvps r WHERE r.event_id = e.id AND r.attended = 1) AS attended
     FROM events e WHERE e.date >= date(?, '-14 days') ORDER BY e.date`).all(day)
@@ -290,20 +294,50 @@ route('POST', '/api/gifts/:id/claim', ({ me, params }) => {
   return { ok: true, item: g.item };
 });
 
+// Real calendar details: optional start/end time (HH:MM, local to tz), address, notes and a reminder in minutes.
+const isTime = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+const REMINDERS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+function eventFields(body, partial) {
+  const out = {};
+  if (!partial || 'title' in body) { out.title = str(body.title, 40); if (!out.title) bad('title_required'); }
+  if (!partial || 'date' in body) { if (!isDay(body.date)) bad('bad_date'); out.date = body.date; }
+  if (!partial || 'loc' in body) { if (!LOCS.includes(body.loc)) bad('bad_loc'); out.loc = body.loc; }
+  if ('start' in body) { const v = body.start || ''; if (v && !isTime(v)) bad('bad_time'); out.start_time = v; }
+  if ('end' in body) { const v = body.end || ''; if (v && !isTime(v)) bad('bad_time'); out.end_time = v; }
+  if ((out.end_time || '') && !(out.start_time || '') && !partial) bad('end_without_start');
+  if (out.start_time && out.end_time && out.end_time <= out.start_time) bad('end_before_start', 'The end time must be after the start time');
+  if ('address' in body) out.address = str(body.address, 120);
+  if ('notes' in body) out.notes = str(body.notes, 500);
+  if ('reminder' in body) { const v = body.reminder === null || body.reminder === '' ? null : +body.reminder; if (v !== null && !REMINDERS.includes(v)) bad('bad_reminder'); out.reminder = v; }
+  if ('tz' in body) { const tz = str(body.tz, 64); try { new Intl.DateTimeFormat('en', { timeZone: tz }); out.tz = tz; } catch (e) { bad('bad_tz'); } }
+  return out;
+}
 route('POST', '/api/events', ({ me, body }) => {
-  const title = str(body.title, 32); if (!title) bad('title_required');
-  if (!isDay(body.date)) bad('bad_date');
-  if (!LOCS.includes(body.loc)) bad('bad_loc');
-  const r = db.prepare('INSERT INTO events (host, title, date, loc, created_at) VALUES (?, ?, ?, ?, ?)').run(me.id, title, body.date, body.loc, now());
+  const f = eventFields(body, false);
+  const t = now();
+  const r = db.prepare(`INSERT INTO events (host, title, date, loc, start_time, end_time, address, notes, reminder, tz, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(me.id, f.title, f.date, f.loc, f.start_time || '', f.end_time || '', f.address || '', f.notes || '', f.reminder ?? null, f.tz || 'America/Los_Angeles', t, t);
   const id = Number(r.lastInsertRowid);
   db.prepare('INSERT INTO rsvps (event_id, player_id) VALUES (?, ?)').run(id, me.id);
   for (const inv of (Array.isArray(body.invite) ? body.invite : []).slice(0, 20)) {
-    if (typeof inv === 'string' && friendLevel(me.id, inv) !== null) feed(me.id, 'invite', { to: inv, event: 'srv' + id, title });
+    if (typeof inv === 'string' && friendLevel(me.id, inv) !== null) feed(me.id, 'invite', { to: inv, event: 'srv' + id, title: f.title });
   }
-  feed(me.id, 'event', { event: 'srv' + id, title, date: body.date, loc: body.loc });
+  feed(me.id, 'event', { event: 'srv' + id, title: f.title, date: f.date, loc: f.loc });
   return { ok: true, id: 'srv' + id };
 });
-const eventId = (s) => { const m = /^srv(\d+)$/.exec(String(s)); if (!m) throw new HttpError(404, 'no_event'); const e = db.prepare('SELECT * FROM events WHERE id = ?').get(+m[1]); if (!e) throw new HttpError(404, 'no_event'); return e; };
+route('PUT', '/api/events/:id', ({ me, params, body }) => {
+  const e = eventId(params.id);
+  if (e.host !== me.id) throw new HttpError(403, 'not_host');
+  const f = eventFields(body, true);
+  const merged = { start_time: e.start_time, end_time: e.end_time, ...f };
+  if (merged.end_time && !merged.start_time) bad('end_without_start');
+  if (merged.start_time && merged.end_time && merged.end_time <= merged.start_time) bad('end_before_start', 'The end time must be after the start time');
+  const keys = Object.keys(f);
+  if (keys.length) db.prepare(`UPDATE events SET ${keys.map((k) => k + ' = ?').join(', ')}, seq = seq + 1, updated_at = ? WHERE id = ?`).run(...keys.map((k) => f[k]), now(), e.id);
+  return { ok: true };
+});
+function eventId(s) { return eventById(s); }
+const eventById = (s) => { const m = /^srv(\d+)$/.exec(String(s)); if (!m) throw new HttpError(404, 'no_event'); const e = db.prepare('SELECT * FROM events WHERE id = ?').get(+m[1]); if (!e) throw new HttpError(404, 'no_event'); return e; };
 route('POST', '/api/events/:id/rsvp', ({ me, params, body }) => {
   const e = eventId(params.id);
   if (body.going === false) {
@@ -347,6 +381,14 @@ function icsFold(line) {
   return out.join('\r\n ');
 }
 const icsDate = (d) => d.replace(/-/g, '');
+// Wall-clock time in an IANA zone -> UTC, without a tz database dependency.
+function zonedToUtc(date, time, tz) {
+  const [y, mo, d] = date.split('-').map(Number), [h, mi] = time.split(':').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const offset = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(ms).map((x) => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - ms; };
+  let t = guess - offset(guess); t = guess - offset(t);
+  return t;
+}
 const nextDay = (d) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
 const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 route('GET', '/api/cal/:file', ({ params }) => {
@@ -363,8 +405,17 @@ route('GET', '/api/cal/:file', ({ params }) => {
     const where = (LOC_NAMES[e.loc] || [e.loc, e.loc])[en ? 1 : 0];
     const host = e.host === me.id ? (en ? 'you' : '你') : name({ name: e.host_name, name_en: e.host_name_en });
     const desc = en ? `Hosted by ${host} · ${e.going} going · Animal Network` : `${host}发起 · ${e.going} 人报名 · Animal Network`;
-    L.push('BEGIN:VEVENT', `UID:event-${e.id}@animal-network`, `DTSTAMP:${stamp(e.created_at)}`, `DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(nextDay(e.date))}`,
-      `SUMMARY:${icsEsc(e.title)}`, `LOCATION:${icsEsc(where + (en ? ', Washington' : '，华盛顿州'))}`, `DESCRIPTION:${icsEsc(desc)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    const when = [];
+    if (e.start_time) {
+      const st = zonedToUtc(e.date, e.start_time, e.tz || 'America/Los_Angeles');
+      const en2 = e.end_time ? zonedToUtc(e.date, e.end_time, e.tz || 'America/Los_Angeles') : st + 60 * 60 * 1000;
+      when.push(`DTSTART:${stamp(st)}`, `DTEND:${stamp(en2)}`, 'TRANSP:OPAQUE');
+    } else when.push(`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(nextDay(e.date))}`, 'TRANSP:TRANSPARENT');
+    const place = e.address || where + (en ? ', Washington' : '，华盛顿州');
+    L.push('BEGIN:VEVENT', `UID:event-${e.id}@animal-network`, `DTSTAMP:${stamp(e.updated_at || e.created_at)}`, `LAST-MODIFIED:${stamp(e.updated_at || e.created_at)}`, `SEQUENCE:${e.seq || 0}`, ...when,
+      `SUMMARY:${icsEsc(e.title)}`, `LOCATION:${icsEsc(place)}`, `DESCRIPTION:${icsEsc((e.notes ? e.notes + '\n\n' : '') + desc)}`);
+    if (e.reminder !== null && e.reminder !== undefined) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(e.title)}`, e.start_time ? `TRIGGER:-PT${e.reminder}M` : `TRIGGER:-PT${Math.max(0, e.reminder - 9 * 60)}M`, 'END:VALARM');
+    L.push('END:VEVENT');
   }
   const friends = db.prepare(`SELECT p.* FROM friends f JOIN players p ON p.id = CASE WHEN f.a = ? THEN f.b ELSE f.a END WHERE f.a = ? OR f.b = ?`).all(me.id, me.id, me.id);
   const year = new Date().getUTCFullYear();

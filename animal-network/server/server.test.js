@@ -122,6 +122,34 @@ test('the calendar feed carries signed-up events and friends\' birthdays for App
   assert.equal((await fetch(base + '/api/cal/nope.ics')).status, 404);
 });
 
+test('timed events carry address, notes, a reminder and edits into the calendar feed', async () => {
+  const h = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Mom', breed: 'golden', lang: 'en' })).body;
+  const ev = (await api('POST', '/api/events', { title: 'Family dinner', date: '2026-12-24', loc: 'dogwood', start: '18:00', end: '20:30', address: '1 Pike St, Seattle', notes: 'Bring dessert', reminder: 60, tz: 'America/Los_Angeles' }, h.token)).body;
+  assert.equal((await api('POST', '/api/events', { title: 'x', date: '2026-12-24', loc: 'dogwood', start: '18:00', end: '17:00' }, h.token)).status, 400);
+  assert.equal((await api('POST', '/api/events', { title: 'x', date: '2026-12-24', loc: 'dogwood', start: '25:00' }, h.token)).status, 400);
+  const { path: feed } = (await api('GET', '/api/me/calendar', null, h.token)).body;
+  let ics = await (await fetch(base + '/' + feed)).text();
+  assert.ok(ics.includes('DTSTART:20261225T020000Z'), 'Dec 24 18:00 Pacific is 02:00 UTC next day');
+  assert.ok(ics.includes('DTEND:20261225T043000Z'));
+  assert.ok(ics.includes('LOCATION:1 Pike St\\, Seattle'));
+  assert.ok(ics.includes('DESCRIPTION:Bring dessert\\n\\nHosted by you'));
+  assert.ok(ics.includes('TRIGGER:-PT60M'));
+  assert.ok(ics.includes('SEQUENCE:0'));
+  // summer time shifts the offset
+  await api('POST', '/api/events', { title: 'BBQ', date: '2027-07-04', loc: 'dogwood', start: '12:00', tz: 'America/Los_Angeles' }, h.token);
+  ics = await (await fetch(base + '/' + feed)).text();
+  assert.ok(ics.includes('DTSTART:20270704T190000Z') && ics.includes('DTEND:20270704T200000Z'));
+  // only the host can edit; edits bump the sequence so calendars refresh
+  const other = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Kid', breed: 'pom' })).body;
+  assert.equal((await api('PUT', `/api/events/${ev.id}`, { start: '19:00' }, other.token)).status, 403);
+  assert.equal((await api('PUT', `/api/events/${ev.id}`, { start: '19:00', end: '21:00', notes: 'Dessert and gifts' }, h.token)).status, 200);
+  ics = await (await fetch(base + '/' + feed)).text();
+  assert.ok(ics.includes('DTSTART:20261225T030000Z') && ics.includes('SEQUENCE:1') && ics.includes('Dessert and gifts'));
+  const sync = (await api('GET', '/api/sync?day=2026-12-24', null, h.token)).body;
+  const e = sync.events.find((x) => x.id === ev.id);
+  assert.equal(e.start, '19:00'); assert.equal(e.address, '1 Pike St, Seattle'); assert.equal(e.reminder, 60);
+});
+
 test('rejects bad input', async () => {
   const p = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Rex', breed: 'gsd' })).body;
   assert.equal((await api('POST', '/api/join', { inviteCode: 'woof', name: '', breed: 'gsd' })).status, 400);

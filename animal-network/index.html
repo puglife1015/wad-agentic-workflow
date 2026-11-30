@@ -355,6 +355,12 @@ input[type="search"] { background: var(--seg-bg); }
 .cal-steps { display: grid; gap: 8px; font-size: 13px; }
 .cal-steps div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
 .cal-steps span { color: var(--muted); }
+.sheet input[type="text"], .sheet input[type="date"], .sheet input[type="time"], .sheet select, .sheet textarea { background: var(--surface-2); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form textarea { width: 100%; font: inherit; font-size: 17px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--surface); color: var(--fg); resize: vertical; }
+input[type="time"] { width: 100%; font: inherit; font-size: 17px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--surface); color: var(--fg); }
+.ev-time { font-size: 13px; font-weight: 600; color: var(--tan); margin-top: 2px; }
+.ev-notes { margin-top: 3px; white-space: pre-wrap; }
 ul.feed { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .toast { pointer-events: none; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -802,7 +808,7 @@ function relation(d) {
 function srvEvent(e) {
   const mine = NET.data.me;
   return { id: e.id, date: e.date, title: e.title, loc: e.loc, p: 12, h: 2, server: true, host: e.host, going: e.going, attendedBy: e.attended,
-    d: '', dEn: '', joinedSrv: e.going.includes(mine), attendedSrv: e.attended.includes(mine) };
+    d: '', dEn: '', start: e.start || '', end: e.end || '', address: e.address || '', notes: e.notes || '', reminder: e.reminder, joinedSrv: e.going.includes(mine), attendedSrv: e.attended.includes(mine) };
 }
 const pname = (pid) => { if (NET.data && pid === NET.data.me) return myName(); const d = dogById('p:' + pid); return d ? dn(d) : T('一位同事', 'a coworker'); };
 const inboxCount = () => (NET.data ? NET.data.incoming.length + NET.data.gifts.length : 0);
@@ -1089,6 +1095,13 @@ function calSheet(path) {
     <div class="row" style="flex-wrap:wrap"><button class="btn ghost" data-act="calCopy">${T('复制链接', 'Copy link')}</button><button class="btn ghost" data-act="calReset">${T('换一个新链接', 'Make a new link')}</button><button class="btn ghost" data-act="close">${T('完成', 'Done')}</button></div>
     <p class="muted" style="margin:0;font-size:12px">${T('这是你的私人链接，拿到的人都能看到你的日程。不小心发出去了，就点「换一个新链接」，旧链接会立刻失效。', 'This link is private: anyone who has it can see your schedule. If it gets out, make a new link and the old one stops working.')}</p>`);
 }
+function remindLabel(n) {
+  n = +n;
+  if (n === 0) return T('准时', 'at start');
+  if (n % 1440 === 0) return T(`提前 ${n / 1440} 天`, `${n / 1440} day${n > 1440 ? 's' : ''} before`);
+  if (n % 60 === 0) return T(`提前 ${n / 60} 小时`, `${n / 60} hour${n > 60 ? 's' : ''} before`);
+  return T(`提前 ${n} 分钟`, `${n} min before`);
+}
 function upcoming() { const out = []; for (let i = 1; i <= 14; i++) out.push(...eventsOn(addDays(state.day, i)).filter((e) => !e.weekly)); return out; }
 function evCard(e) {
   const d = toDate(e.date);
@@ -1108,9 +1121,11 @@ function evCard(e) {
     const faces = e.going.slice(0, 6).map((pid) => pid === NET.data.me ? ava(state.me.breed, 22, 'me') : (dogById('p:' + pid) ? ava(dogById('p:' + pid).breed, 22, 'p:' + pid) : '')).join('');
     if (faces) btns = `<span class="faces">${faces}</span>` + btns;
   }
+  const tl = e.start ? (e.end ? `${e.start} – ${e.end}` : e.start) + (e.reminder !== undefined && e.reminder !== null && e.reminder !== '' ? ` · ${T(`${remindLabel(e.reminder)}提醒`, `reminder ${remindLabel(e.reminder)}`)}` : '') : '';
+  const mineEv = !past && (e.custom || (e.server && NET.data && e.host === NET.data.me));
   return `<div class="ev"><div class="when"><b>${d.getDate()}</b><small>${EN() ? MON_EN[d.getMonth()] : (d.getMonth() + 1) + '月'} ${wk(d.getDay())}</small></div>
     <div class="grow"><div class="t">${esc(et(e))} ${joined && !done ? `<span class="tag">${T('已报名', 'Signed up')}</span>` : ''}${e.custom || (e.server && NET.data && e.host === NET.data.me) ? ` <span class="tag pink">${T('我办的', 'Hosted by me')}</span>` : e.server ? ` <span class="tag gold">${T('同事办的', 'By a coworker')}</span>` : ''}</div>
-    <div class="d">${ln(e.loc)}${ed(e) ? ' · ' + esc(ed(e)) : ''}${meta ? ' · ' + esc(meta) : ''}${who ? T(' · 邀请了 ', ' · Invited ') + esc(who) : ''}</div>${fx}<div class="btns">${btns}</div></div></div>`;
+    ${tl ? `<div class="ev-time">${tl}</div>` : ''}<div class="d">${e.address ? esc(e.address) + ' · ' : ''}${ln(e.loc)}${ed(e) ? ' · ' + esc(ed(e)) : ''}${meta ? ' · ' + esc(meta) : ''}${who ? T(' · 邀请了 ', ' · Invited ') + esc(who) : ''}</div>${e.notes ? `<div class="d ev-notes">${esc(e.notes)}</div>` : ''}${fx}<div class="btns">${btns}${mineEv ? `<button class="btn sm ghost" data-act="newev" data-v="${e.id}" data-d="${e.date}">${T('编辑', 'Edit')}</button>` : ''}</div></div></div>`;
 }
 function findEvent(id, date) { return eventsOn(date || state.day).find((e) => e.id === id); }
 
@@ -1524,36 +1539,50 @@ const ACT = {
     sheet(`<h2>${esc(et(e))}</h2><ul><li>${T('幸福', 'Happiness')} +${p}${bonus ? T('（圣诞毛衣加成 +8）', ' (holiday sweater +8)') : ''}</li>${e.h ? `<li>${T('健康', 'Health')} +${e.h}</li>` : ''}${met.length ? `<li>${T(`和 ${esc(met.join('、'))} 玩得很开心，好感上升`, `Had fun with ${esc(met.join(', '))}. Friendship up.`)}</li>` : ''}</ul><button class="btn" data-act="close">${T('好的', 'OK')}</button>`);
     render();
   },
-  newev() {
+  newev(d) {
     const m = state.me;
-    const fr = realPlayers().filter((d) => fl(d) !== undefined).concat(Object.keys(m.friends).map((id) => dogById(id)).filter(Boolean));
+    const editing = d && d.v ? findEvent(d.v, d.d) : null;
+    const v = editing || { title: T(`${myName()}的家庭聚餐`, `${myName()}'s family dinner`), date: state.calSel < state.day ? state.day : state.calSel, loc: 'dogwood', start: '18:00', end: '20:00', address: '', notes: '', reminder: 60 };
+    const fr = realPlayers().filter((x) => fl(x) !== undefined).concat(Object.keys(m.friends).map((id) => dogById(id)).filter(Boolean));
     const shared = !!NET.data;
-    sheet(`<h2>${T('办一个活动', 'Host an event')}</h2>${shared ? `<div class="muted" style="font-size:13px">${T('所有同事都能看到并报名。', 'Every coworker can see it and sign up.')}</div>` : ''}<form class="form" id="evform">
-      <label>${T('活动名称', 'Event name')}<input type="text" id="ev-title" maxlength="32" value="${esc(T(`${myName()}的雨天茶话会`, `${myName()}'s rainy-day tea`))}" required></label>
-      <label>${T('日期', 'Date')}<input type="date" id="ev-date" value="${state.calSel < state.day ? state.day : state.calSel}" min="${state.day}" required></label>
-      <label>${T('地点', 'Place')}<select id="ev-loc">${Object.keys(LOCS).map((k) => `<option value="${k}">${ln(k)}</option>`).join('')}</select></label>
-      <label>${T('邀请朋友（最多 6 个）', 'Invite friends (up to 6)')}</label>
-      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(dn(x))}${x.real ? ' ●' : ''}</button>`).join('') : `<span class="muted" style="font-size:13px">${T('还没有朋友可以邀请。', 'No friends to invite yet.')}</span>`}</div>
-      <div class="row"><button class="btn" type="submit">${T('创建并报名', 'Create and sign up')}</button><button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button></div></form>`);
+    const rem = v.reminder === undefined || v.reminder === null ? '' : String(v.reminder);
+    sheet(`<h2>${editing ? T('编辑活动', 'Edit event') : T('办一个活动', 'Host an event')}</h2>${shared && !editing ? `<div class="muted" style="font-size:13px">${T('所有同事都能看到并报名，报名的人会同步到自己的日历。', 'Everyone can see it and sign up. It syncs to the calendars of people who join.')}</div>` : ''}<form class="form" id="evform">
+      <label>${T('活动名称', 'Title')}<input type="text" id="ev-title" maxlength="40" value="${esc(et(v))}" required></label>
+      <label>${T('日期', 'Date')}<input type="date" id="ev-date" value="${v.date}" min="${state.day}" required></label>
+      <div class="two"><label>${T('开始', 'Starts')}<input type="time" id="ev-start" value="${esc(v.start || '')}"></label><label>${T('结束', 'Ends')}<input type="time" id="ev-end" value="${esc(v.end || '')}"></label></div>
+      <p class="muted" style="margin:-4px 0 0;font-size:12px">${T('时间留空就是全天活动。', 'Leave the times empty for an all-day event.')}</p>
+      <label>${T('地址', 'Address')}<input type="text" id="ev-address" maxlength="120" value="${esc(v.address || '')}" placeholder="${T('例如：1 Pike St, Seattle', 'e.g. 1 Pike St, Seattle')}" autocomplete="street-address"></label>
+      <label>${T('提醒', 'Reminder')}<select id="ev-reminder">${[['', T('不提醒', 'None')], ['0', T('活动开始时', 'At start time')], ['10', T('提前 10 分钟', '10 minutes before')], ['30', T('提前 30 分钟', '30 minutes before')], ['60', T('提前 1 小时', '1 hour before')], ['120', T('提前 2 小时', '2 hours before')], ['1440', T('提前 1 天', '1 day before')], ['10080', T('提前 1 周', '1 week before')]].map(([k, l]) => `<option value="${k}" ${k === rem ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>${T('备注', 'Notes')}<textarea id="ev-notes" maxlength="500" rows="3" placeholder="${T('例如：每家带一道菜', 'e.g. Everyone brings a dish')}">${esc(v.notes || '')}</textarea></label>
+      <label>${T('游戏里的地点', 'Place in the game')}<select id="ev-loc">${Object.keys(LOCS).map((k) => `<option value="${k}" ${k === v.loc ? 'selected' : ''}>${ln(k)}</option>`).join('')}</select></label>
+      ${editing ? '' : `<label>${T('邀请朋友（最多 6 个）', 'Invite friends (up to 6)')}</label>
+      <div class="pick-friends" id="ev-friends">${fr.length ? fr.map((x) => `<button type="button" aria-pressed="false" data-id="${x.id}">${ava(x.breed, 24, x.id)}${esc(dn(x))}${x.real ? ' ●' : ''}</button>`).join('') : `<span class="muted" style="font-size:13px">${T('还没有朋友可以邀请。', 'No friends to invite yet.')}</span>`}</div>`}
+      <div class="row" style="flex-wrap:wrap"><button class="btn" type="submit">${editing ? T('保存', 'Save') : T('创建并报名', 'Create and sign up')}</button>${editing ? `<button class="btn ghost" type="button" data-act="delev" data-v="${editing.id}" data-d="${editing.date}" style="color:var(--danger)">${T('取消这个活动', 'Cancel this event')}</button>` : ''}<button class="btn ghost" type="button" data-act="close">${T('关闭', 'Close')}</button></div></form>`);
     const box = $('#ev-friends');
-    box.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (!b) return; ev.stopPropagation(); const on = b.getAttribute('aria-pressed') === 'true'; if (!on && box.querySelectorAll('[aria-pressed="true"]').length >= 6) { toast(T('最多邀请 6 个朋友', 'You can invite up to 6 friends')); return; } b.setAttribute('aria-pressed', String(!on)); });
+    if (box) box.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-id]'); if (!b) return; ev.stopPropagation(); const on = b.getAttribute('aria-pressed') === 'true'; if (!on && box.querySelectorAll('[aria-pressed="true"]').length >= 6) { toast(T('最多邀请 6 个朋友', 'You can invite up to 6 friends')); return; } b.setAttribute('aria-pressed', String(!on)); });
     $('#evform').addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const date = $('#ev-date').value; const title = $('#ev-title').value.trim(); const loc = $('#ev-loc').value;
-      if (!title) { toast(T('给活动起个名字吧', 'Give the event a name')); return; }
-      if (!date || date < state.day) { toast(T('日期不能早于今天', 'The date cannot be in the past')); return; }
-      const picked = [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.id);
+      const f = { title: $('#ev-title').value.trim(), date: $('#ev-date').value, loc: $('#ev-loc').value, start: $('#ev-start').value, end: $('#ev-end').value, address: $('#ev-address').value.trim(), notes: $('#ev-notes').value.trim(), reminder: $('#ev-reminder').value === '' ? null : +$('#ev-reminder').value };
+      if (!f.title) { toast(T('给活动起个名字吧', 'Give the event a name')); return; }
+      if (!f.date || f.date < state.day) { toast(T('日期不能早于今天', 'The date cannot be in the past')); return; }
+      if (f.end && !f.start) { toast(T('先填开始时间', 'Add a start time first')); return; }
+      if (f.start && f.end && f.end <= f.start) { toast(T('结束时间要晚于开始时间', 'The end time must be after the start')); return; }
+      let tz = 'America/Los_Angeles'; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) { /* default */ }
+      state.calSel = f.date; state.calMonth = f.date.slice(0, 7);
+      if (editing && editing.server) { closeSheet(); act(api('PUT', `api/events/${editing.id}`, { ...f, tz }), T('活动已更新，订阅的日历也会跟着改', 'Event updated. Subscribed calendars will follow.')); return; }
+      if (editing) { Object.assign(state.custom.find((c) => c.id === editing.id), f); closeSheet(); toast(T('活动已更新', 'Event updated')); render(); return; }
+      const picked = box ? [...box.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.id) : [];
       const npc = picked.filter((id) => !id.startsWith('p:')).map(Number), real = picked.filter((id) => id.startsWith('p:')).map((id) => id.slice(2));
-      state.calSel = date; state.calMonth = date.slice(0, 7);
-      if (shared) {
-        closeSheet();
-        act(api('POST', 'api/events', { title, date, loc, invite: real }), T('活动发布了，同事们都能看到', 'Event posted for all coworkers'));
-        return;
-      }
-      const c = { id: 'c' + (state.seq++), date, title, loc, p: 10 + npc.length * 2, custom: true, invited: npc, d: '自己办的活动', dEn: 'An event you are hosting' };
+      if (shared) { closeSheet(); act(api('POST', 'api/events', { ...f, tz, invite: real }), T('活动发布了，同事们都能看到', 'Event posted for all coworkers')); return; }
+      const c = { id: 'c' + (state.seq++), ...f, p: 10 + npc.length * 2, custom: true, invited: npc, d: '', dEn: '' };
       state.custom.push(c); state.joined[c.id] = true;
       closeSheet(); toast(npc.length ? T(`已邀请 ${npc.length} 个朋友`, `Invited ${npc.length} friends`) : T('活动创建好了', 'Event created')); render();
     });
+  },
+  delev(d) {
+    const e = findEvent(d.v, d.d); if (!e) return;
+    if (e.server) { closeSheet(); act(api('DELETE', `api/events/${e.id}`), T('活动已取消', 'Event canceled')); return; }
+    state.custom = state.custom.filter((c) => c.id !== e.id); delete state.joined[e.id]; closeSheet(); toast(T('活动已取消', 'Event canceled')); render();
   },
   edit() { renderOnboard(true); },
   reset() { sheet(`<h2>${T('重新开始？', 'Start over?')}</h2><p class="muted" style="margin:0">${T('这台设备上的金币、物品和进度都会清空，从今天重新开始。服务器上的同事和好友关系不受影响。', 'Coins, items and progress on this device will be cleared and you start fresh today. Your coworkers and friendships on the server stay.')}</p><div class="row"><button class="btn" style="background:var(--danger)" data-act="doreset">${T('确定重来', 'Start over')}</button><button class="btn ghost" data-act="close">${T('取消', 'Cancel')}</button></div>`); },

@@ -1,10 +1,10 @@
-<title>Animal Network</title>
+<title>山海人间</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Animal Network">
+<meta name="apple-mobile-web-app-title" content="山海人间">
 <meta name="theme-color" content="#0F0D0B">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -361,6 +361,26 @@ input[type="search"] { background: var(--seg-bg); }
 input[type="time"] { width: 100%; font: inherit; font-size: 17px; padding: 11px 14px; border: 0; border-radius: 10px; background: var(--surface); color: var(--fg); }
 .ev-time { font-size: 13px; font-weight: 600; color: var(--tan); margin-top: 2px; }
 .ev-notes { margin-top: 3px; white-space: pre-wrap; }
+.ava.person { background: radial-gradient(circle at 50% 35%, #3A332D, #14110F 75%); }
+.dog-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dog-tile { position: relative; }
+.tile-btn { width: 100%; border: 0; background: var(--surface); border-radius: 14px; padding: 14px 6px 12px; display: grid; justify-items: center; gap: 4px; color: var(--fg); }
+.tile-btn .name { font-weight: 700; font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-btn .sub { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-btn.add { background: transparent; border: 1.5px dashed var(--line); }
+.add-ava { background: var(--surface-2) !important; color: var(--tan); font-size: 34px; font-weight: 300; }
+.dog-tile .forget { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; font-size: 17px; }
+.person-card { display: flex; align-items: center; gap: 14px; background: var(--surface); border-radius: 14px; padding: 14px; border: 0; width: 100%; text-align: left; color: var(--fg); }
+.person-card .pname { font-weight: 700; font-size: 18px; }
+.empty-person { border: 1.5px dashed var(--line); background: transparent; }
+.owner-line { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; margin-top: 6px; border: 0; background: none; padding: 0; color: var(--fg); }
+.pick { display: grid; gap: 6px; }
+.pick > span { font-size: 13px; color: var(--muted); }
+.sws, .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw { width: 34px; height: 34px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--tan); }
+.chip-opt { border: 0; border-radius: 999px; padding: 7px 13px; background: var(--surface-2); color: var(--fg); font-weight: 600; font-size: 13px; }
+.chip-opt[aria-pressed="true"] { background: var(--tan); color: var(--on-accent); }
 ul.feed { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .toast { pointer-events: none; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -766,7 +786,7 @@ function fxLine(o) {
 }
 
 /* ---------- server ---------- */
-// The game runs alone on the device, and joins coworkers when it can reach the Animal Network server
+// The game runs alone on the device, and joins coworkers when it can reach the Mountains and Seas server
 // (the same site that served it, or the address baked into the iOS build as window.AN_API_BASE).
 const NET = { base: null, online: false, inviteRequired: false, data: null, sig: '', timer: null, pushT: null, busy: false };
 class ApiError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
@@ -792,7 +812,7 @@ async function probe() {
 }
 const realPlayers = () => (NET.data ? NET.data.players.filter((p) => p.id !== NET.data.me).map((p) => ({
   id: 'p:' + p.id, pid: p.id, real: true, name: p.name, nameEn: p.nameEn, breed: p.breed, dept: p.dept, company: p.company, bio: p.bio, bday: p.bday,
-  photoUrl: p.photo ? NET.base + p.photo : null, loc: p.loc, active: p.active
+  photoUrl: p.photo ? NET.base + p.photo : null, loc: p.loc, active: p.active, person: p.owner
 })) : []);
 function fl(d) {
   if (!d.real) return state.me.friends[d.id];
@@ -824,7 +844,7 @@ async function photoForUpload(ph) {
 }
 async function profilePayload() {
   const m = state.me;
-  return { name: m.name, nameEn: m.nameEn, breed: m.breed, dept: m.dept, company: m.company || 'Dogwood', bio: m.bio, bday: m.bday, lang: m.lang, photo: await photoForUpload(m.photo) };
+  return { name: m.name, nameEn: m.nameEn, breed: m.breed, dept: m.dept, company: m.company || 'Dogwood', bio: m.bio, bday: m.bday, lang: m.lang, photo: await photoForUpload(m.photo), owner: m.owner || getPerson() || undefined };
 }
 async function joinServer(inviteCode) {
   const body = await profilePayload(); body.inviteCode = inviteCode || '';
@@ -873,7 +893,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
 }
 function sheet(html) { $('#layer').innerHTML = `<div class="sheet-bg" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; }
-function closeSheet() { if ($('#landing') || ($('#onb') && state && !state.me.profileDone)) return; $('#layer').innerHTML = ''; }
+function closeSheet() { if ($('#landing') || ($('#onb') && state && !state.me.profileDone)) return; $('#layer').innerHTML = ''; if (!state) showLanding(); }
 
 /* ---------- header ---------- */
 function meter(label, v, color, pct) { return `<div class="meter"><div class="lab"><span>${label}</span><span>${v}</span></div><div class="bar"><i style="width:${pct === undefined ? v : pct}%;background:${color}"></i></div></div>`; }
@@ -988,7 +1008,7 @@ function renderFriends() {
   if (state.fview !== 'real') list.sort((a, b) => (b.real ? 1 : 0) - (a.real ? 1 : 0) || (fl(b) ?? -1) - (fl(a) ?? -1));
   const nf = reals.filter((d) => fl(d) !== undefined).length + Object.keys(m.friends).length;
   const online = !!NET.data;
-  const heroText = online ? T(`已有 ${reals.length + 1} 位同事加入 Animal Network，你认识了 ${nf} 位。`, `${reals.length + 1} coworkers have joined Animal Network. You know ${nf}.`) : T(`公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`, `${DOGS.length + 1} coworkers at the company. You know ${nf} so far.`);
+  const heroText = online ? T(`已有 ${reals.length + 1} 位同事加入山海人间，你认识了 ${nf} 位。`, `${reals.length + 1} coworkers have joined Mountains and Seas. You know ${nf}.`) : T(`公司共 ${DOGS.length + 1} 位同事，你已经认识 ${nf} 位。`, `${DOGS.length + 1} coworkers at the company. You know ${nf} so far.`);
   $('#main').innerHTML = `
     ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('朋友', 'Friends'), heroText, true)}
     <div class="seg"><button aria-pressed="${state.fview === 'mine'}" data-act="fview" data-v="mine">${T('我的朋友', 'Friends')} ${nf}</button>${online ? `<button aria-pressed="${state.fview === 'real'}" data-act="fview" data-v="real">${T('同事', 'Coworkers')} ${reals.length}</button>` : ''}<button aria-pressed="${state.fview === 'all'}" data-act="fview" data-v="all">${online ? T('小镇居民', 'Town dogs') : T('全部同事', 'All coworkers')} ${DOGS.length}</button></div>
@@ -1074,7 +1094,7 @@ function renderCal() {
 const CAL_ICON = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 14.5l2 2 4-4"/></svg>';
 function calSyncCard() {
   const on = !!NET.data;
-  return `<div class="act cal-sync"><span class="ico">${CAL_ICON}</span><div class="grow"><div class="t">${T('同步到 iPhone 日历', 'Sync to iPhone Calendar')}</div><div class="d">${on ? T('报名的活动、你办的活动和朋友生日，会自动出现在手机自带的「日历」App 里。', 'Events you join or host and friends’ birthdays show up in your phone’s own Calendar app.') : T('连上 Animal Network 服务器后就能订阅。', 'Available once you are connected to an Animal Network server.')}</div></div>${on ? `<button class="btn sm" data-act="calSub">${T('订阅', 'Subscribe')}</button>` : ''}</div>`;
+  return `<div class="act cal-sync"><span class="ico">${CAL_ICON}</span><div class="grow"><div class="t">${T('同步到 iPhone 日历', 'Sync to iPhone Calendar')}</div><div class="d">${on ? T('报名的活动、你办的活动和朋友生日，会自动出现在手机自带的「日历」App 里。', 'Events you join or host and friends’ birthdays show up in your phone’s own Calendar app.') : T('连上山海人间服务器后就能订阅。', 'Available once you are connected to an Mountains and Seas server.')}</div></div>${on ? `<button class="btn sm" data-act="calSub">${T('订阅', 'Subscribe')}</button>` : ''}</div>`;
 }
 function calUrls(path) {
   const base = new URL(NET.base || '', location.href);
@@ -1141,9 +1161,9 @@ function spark(key, color) {
   return `<svg viewBox="0 0 100 36" preserveAspectRatio="none"><line x1="0" y1="33" x2="100" y2="33" stroke="var(--line)"/><polygon points="2,33 ${line} 98,33" fill="${color}" opacity=".14"/><polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/></svg>`;
 }
 function netCard() {
-  if (NET.data) return `<div class="act" style="background:var(--surface)"><span class="live-dot"></span><div class="grow"><div class="t">${T('已连接 Animal Network', 'Connected to Animal Network')}</div><div class="d">${T(`${NET.data.players.length} 位同事在玩 · 进度自动保存到服务器`, `${NET.data.players.length} coworkers playing · progress saved to the server`)}</div></div></div>`;
+  if (NET.data) return `<div class="act" style="background:var(--surface)"><span class="live-dot"></span><div class="grow"><div class="t">${T('已连接山海人间', 'Connected to Mountains and Seas')}</div><div class="d">${T(`${NET.data.players.length} 位同事在玩 · 进度自动保存到服务器`, `${NET.data.players.length} coworkers playing · progress saved to the server`)}</div></div></div>`;
   if (NET.online && !state.auth) return `<div class="act" style="background:var(--surface)"><div class="grow"><div class="t">${T('还没加入同事们', 'Not joined yet')}</div><div class="d">${T('服务器已连上，加入后就能和同事一起玩。', 'The server is reachable. Join to play with coworkers.')}</div></div><button class="btn sm" data-act="rejoin">${T('加入', 'Join')}</button></div>`;
-  return `<div class="act" style="background:var(--surface)"><div class="grow"><div class="t">${T('单机模式', 'Playing solo')}</div><div class="d">${T('没有连上 Animal Network 服务器，现在只有你一个真人玩家。', 'Not connected to an Animal Network server, so you are the only real player here.')}</div></div></div>`;
+  return `<div class="act" style="background:var(--surface)"><div class="grow"><div class="t">${T('单机模式', 'Playing solo')}</div><div class="d">${T('没有连上山海人间服务器，现在只有你一个真人玩家。', 'Not connected to an Mountains and Seas server, so you are the only real player here.')}</div></div></div>`;
 }
 function renderStats() {
   const m = state.me;
@@ -1153,7 +1173,7 @@ function renderStats() {
   const days = Math.round((toDate(state.day) - toDate(state.joinDay || START)) / 864e5) + 1;
   const mood = m.happiness >= 80 ? T('超级开心', 'Over the moon') : m.happiness >= 55 ? T('心情不错', 'In a good mood') : m.happiness >= 30 ? T('有点闷闷不乐', 'A bit down') : T('很难过，需要朋友', 'Sad and needs friends');
   $('#main').innerHTML = `
-    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(myName())}</h2><div class="muted" style="font-size:13px">${bn(m.breed)} · ${esc(m.company || 'Dogwood')} · ${T(`入职第 ${days} 天`, `Day ${days} at work`)}</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div></div><button class="btn sm ghost" data-act="edit">${T('编辑', 'Edit')}</button></div>
+    <div class="card profile">${ava(m.breed, 76, 'me', true)}<div class="grow"><h2>${esc(myName())}</h2><div class="muted" style="font-size:13px">${bn(m.breed)} · ${esc(m.company || 'Dogwood')} · ${T(`入职第 ${days} 天`, `Day ${days} at work`)}</div>${m.bio ? `<div style="font-size:13px;margin-top:4px">“${esc(m.bio)}”</div>` : ''}<div style="font-size:13px;margin-top:4px">${mood}</div>${getPerson() ? `<button class="owner-line" data-act="editPerson">${personAva(getPerson().look, 22)}${T(`主人：${esc(getPerson().name)}`, `Owner: ${esc(getPerson().name)}`)}</button>` : ''}</div><button class="btn sm ghost" data-act="edit">${T('编辑', 'Edit')}</button></div>
     ${netCard()}
     <div class="section-title"><h2>${T('指数', 'Stats')}</h2><small>${T('最近 14 天', 'Last 14 days')}</small></div>
     <div class="stat-grid">
@@ -1400,7 +1420,7 @@ const ACT = {
       ? `${dg.bio ? `<span class="e">“${esc(dg.bio)}”</span>` : ''}${bd ? `<span class="c">${T('生日 ', 'Birthday ')}${bd}</span>` : ''}`
       : `<span class="e">${T('性格：', '')}${trait(dg.trait)}</span><span class="p">${T('最爱：', 'Loves: ')}${iname(dg.fav)}</span><span class="c">${T('生日 ', 'Birthday ')}${bd}</span>`;
     const whereLine = dg.real && !dg.active ? T('今天还没上线。', 'Not on yet today.') : T(`今天在${ln(where)}${where === state.me.loc ? '，就在你附近' : ''}。`, `In ${ln(where)} today${where === state.me.loc ? ', right near you' : ''}.`);
-    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dn(dg))}</h2>${dg.real ? `<div style="font-size:13px;font-weight:700">${T('同事 · 真人玩家', 'Coworker · real player')}</div>` : dg.owner ? `<div style="font-size:13px;font-weight:700">${T('玩家：', 'Player: ')}${esc(owner(dg))}</div>` : ''}<div class="muted" style="font-size:13px">${bn(dg.breed)}${dg.dept ? ' · Dogwood ' + dept(dg.dept) : ''}${dg.home ? ' · ' + T('住在', 'lives in ') + dist(dg.home) : ''}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">${T('好感', 'Friendship')} ${f}</span>` : ''}</div></div>
+    sheet(`<div class="row">${ava(dg.breed, 72, dg.id)}<div class="grow"><h2>${esc(dn(dg))}</h2>${dg.real ? `<div class="owner-line">${dg.person ? personAva(dg.person.look, 22) + T(`主人：${esc(dg.person.name)}`, `Owner: ${esc(dg.person.name)}`) : T('同事 · 真人玩家', 'Coworker · real player')}</div>` : dg.owner ? `<div style="font-size:13px;font-weight:700">${T('玩家：', 'Player: ')}${esc(owner(dg))}</div>` : ''}<div class="muted" style="font-size:13px">${bn(dg.breed)}${dg.dept ? ' · Dogwood ' + dept(dg.dept) : ''}${dg.home ? ' · ' + T('住在', 'lives in ') + dist(dg.home) : ''}</div>${f !== undefined ? hearts(f) + ` <span class="muted" style="font-size:12px">${T('好感', 'Friendship')} ${f}</span>` : ''}</div></div>
       ${chips ? `<div class="fx">${chips}</div>` : ''}
       <div class="muted" style="font-size:13px">${whereLine}</div>
       <div class="row">${relButtons(dg, true)}<button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button></div>`);
@@ -1461,13 +1481,13 @@ const ACT = {
   },
   inbox() {
     const D = NET.data;
-    if (!D) { sheet(`<h2>${T('消息', 'Inbox')}</h2><div class="empty">${T('连上 Animal Network 服务器后，好友申请、礼物和同事动态会出现在这里。', 'Friend requests, gifts and coworker news show up here once you are connected to an Animal Network server.')}</div><button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button>`); return; }
+    if (!D) { sheet(`<h2>${T('消息', 'Inbox')}</h2><div class="empty">${T('连上山海人间服务器后，好友申请、礼物和同事动态会出现在这里。', 'Friend requests, gifts and coworker news show up here once you are connected to an Mountains and Seas server.')}</div><button class="btn ghost" data-act="close">${T('关闭', 'Close')}</button>`); return; }
     const face = (pid) => { const dg = dogById('p:' + pid); return dg ? ava(dg.breed, 40, dg.id) : ava('golden', 40, pid); };
     const reqs = D.incoming.map((r) => `<div class="act">${face(r.id)}<div class="grow"><div class="t">${esc(pname(r.id))}</div><div class="d">${T('想和你做朋友', 'wants to be friends')}</div></div><button class="btn sm" data-act="acceptReq" data-v="${r.id}">${T('接受', 'Accept')}</button><button class="btn sm ghost" data-act="declineReq" data-v="${r.id}">${T('忽略', 'Ignore')}</button></div>`).join('');
     const gifts = D.gifts.map((g) => `<div class="act"><span class="item" style="padding:0;background:none"><span class="ico">${icon(g.item)}</span></span><div class="grow"><div class="t">${esc(pname(g.from))}</div><div class="d">${T(`送你一份${iname(g.item)}`, `sent you a ${iname(g.item).toLowerCase()}`)}</div></div><button class="btn sm" data-act="claimGift" data-v="${g.id}">${T('收下', 'Accept')}</button></div>`).join('');
     const line = (a) => {
       const who = esc(pname(a.actor)), x = a.data || {};
-      if (a.kind === 'join') return T(`${who} 加入了 Animal Network`, `${who} joined Animal Network`);
+      if (a.kind === 'join') return T(`${who} 加入了山海人间`, `${who} joined Mountains and Seas`);
       if (a.kind === 'friends') return T(`${who} 和 ${esc(pname(x.with))} 成为朋友`, `${who} and ${esc(pname(x.with))} became friends`);
       if (a.kind === 'play') return T(`${who} 和 ${esc(pname(x.with))} 在${ln(x.loc)}玩耍`, `${who} played with ${esc(pname(x.with))} in ${ln(x.loc)}`);
       if (a.kind === 'gift') return T(`${who} 送了 ${esc(pname(x.to))} 一份${iname(x.item)}`, `${who} gave ${esc(pname(x.to))} a ${iname(x.item).toLowerCase()}`);
@@ -1589,7 +1609,11 @@ const ACT = {
   doreset() { const lang = state.me.lang, acct = state.acct, auth = state.auth; state = newGame(); state.me.lang = lang; state.acct = acct; state.auth = auth; closeSheet(); render(); toast(T('欢迎来到西雅图', 'Welcome to Seattle')); },
   logout() { save(); landingLang = LANG(); signOut(); },
   login(d) { const s = loadAccount(d.v); if (!s) { setAccounts(accounts().filter((a) => a.id !== d.v)); showLanding(); return; } state = s; $('#layer').innerHTML = ''; enter(); },
-  signup() { state = newGame(); state.acct = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); $('#layer').innerHTML = ''; enter(); },
+  editPerson() { personEditor(); },
+  signup() {
+    if (accounts().length >= MAX_DOGS) { toast(T(`一个人最多养 ${MAX_DOGS} 只狗狗`, `One person can have up to ${MAX_DOGS} dogs`)); return; }
+    if (!getPerson()) { personEditor(() => ACT.signup()); return; }
+    state = newGame(); state.me.owner = getPerson(); state.acct = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); $('#layer').innerHTML = ''; enter(); },
   cancelSignup() { if (state && !state.me.profileDone) store.set(saveKey(state.acct), null); landingLang = LANG(); signOut(); },
   landingLang(d) { landingLang = d.v; showLanding(); },
   forget(d) {
@@ -1599,7 +1623,7 @@ const ACT = {
   async makeCode() {
     const r = await act(api('POST', 'api/login-code'));
     if (!r) return;
-    sheet(`<h2>${T('在其他手机登录', 'Sign in on another phone')}</h2><p class="muted" style="margin:0">${T('在新手机上打开 Animal Network，点「用登录码登录」，输入：', 'Open Animal Network on the new phone, tap "Sign in with a code" and enter:')}</p><div class="login-code">${r.code.slice(0, 3)} ${r.code.slice(3)}</div><p class="muted" style="margin:0;font-size:13px">${T('10 分钟内有效，只能用一次。', 'Works once, for 10 minutes.')}</p><button class="btn" data-act="close">${T('好的', 'Done')}</button>`);
+    sheet(`<h2>${T('在其他手机登录', 'Sign in on another phone')}</h2><p class="muted" style="margin:0">${T('在新手机上打开山海人间，点「用登录码登录」，输入：', 'Open Mountains and Seas on the new phone, tap "Sign in with a code" and enter:')}</p><div class="login-code">${r.code.slice(0, 3)} ${r.code.slice(3)}</div><p class="muted" style="margin:0;font-size:13px">${T('10 分钟内有效，只能用一次。', 'Works once, for 10 minutes.')}</p><button class="btn" data-act="close">${T('好的', 'Done')}</button>`);
   },
   codeLogin() {
     sheet(`<h2>${T('用登录码登录', 'Sign in with a code')}</h2><p class="muted" style="margin:0">${T('在已经登录的手机上打开「我的 → 在其他手机登录」，拿到 6 位登录码。', 'On a phone that is already signed in, open Me → Sign in on another phone to get a 6-digit code.')}</p>
@@ -1619,6 +1643,8 @@ const ACT = {
           Object.assign(st.me, { name: pl.name || '', nameEn: pl.nameEn || '', breed: pl.breed || 'gsd', company: pl.company || 'Dogwood', bio: pl.bio || '', bday: pl.bday || '', photo: pl.photo ? NET.base + pl.photo : null, profileDone: true });
         }
         const known = accounts().find((a) => loadAccount(a.id) && (loadAccount(a.id).auth || {}).id === j.id);
+        if (!known && accounts().length >= MAX_DOGS) { toast(T(`这台设备上已经有 ${MAX_DOGS} 只狗狗了，先移除一只`, `This device already has ${MAX_DOGS} dogs. Remove one first.`)); return; }
+        if (!getPerson() && st.me.owner) setPerson(st.me.owner);
         st.acct = known ? known.id : (st.acct || 'a' + Date.now().toString(36));
         st.auth = { token: j.token, id: j.id };
         state = st; $('#layer').innerHTML = ''; save(); enter();
@@ -1641,18 +1667,118 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeSheet();
 });
 
+/* ---------- the person behind the dogs ----------
+   Each device has one person (the player) with a drawn portrait; that person can have up to three dogs. */
+const MAX_DOGS = 3;
+const PERSON_KEY = 'animal-network-person';
+const LOOK = {
+  skin: ['#F6D9C2', '#EEC29E', '#D8A27A', '#B87C55', '#8C5A3C', '#5C3A27'],
+  hairColor: ['#1D1815', '#3A281E', '#6B4A31', '#8F4B2B', '#D4AE77', '#B8B3AC'],
+  top: ['#BF7838', '#5D6B7A', '#E9DFCF', '#3A5636', '#C2717A', '#2C3A55'],
+  hair: ['short', 'long', 'bob', 'bun', 'curly', 'buzz'],
+  glasses: ['none', 'round', 'square']
+};
+const LOOK_NAMES = {
+  hair: { short: ['短发', 'Short'], long: ['长发', 'Long'], bob: ['波波头', 'Bob'], bun: ['丸子头', 'Bun'], curly: ['卷发', 'Curly'], buzz: ['寸头', 'Buzz'] },
+  glasses: { none: ['不戴', 'None'], round: ['圆框', 'Round'], square: ['方框', 'Square'] }
+};
+const defaultLook = () => ({ skin: '1', hair: 'short', hairColor: '1', top: '0', glasses: 'none' });
+function getPerson() { try { const v = JSON.parse(store.get(PERSON_KEY) || 'null'); return v && v.id ? v : null; } catch (e) { return null; } }
+function setPerson(v) { store.set(PERSON_KEY, JSON.stringify(v)); }
+const pick = (arr, i, d) => arr[+i] || arr[d];
+function personSVG(look) {
+  const L = Object.assign(defaultLook(), look || {});
+  const id = 'ps' + (++svgSeq);
+  const skin = pick(LOOK.skin, L.skin, 1), hair = pick(LOOK.hairColor, L.hairColor, 1), top = pick(LOOK.top, L.top, 0);
+  const style = LOOK.hair.includes(L.hair) ? L.hair : 'short';
+  const ink = '#241A14';
+  let back = '', front = '';
+  if (style === 'long') back = `<path d="M27 44 C24 66 27 88 33 100 L67 100 C73 88 76 66 73 44 Z" fill="${hair}"/>`;
+  if (style === 'bob') back = `<path d="M28 44 C26 60 28 70 32 75 L68 75 C72 70 74 60 72 44 Z" fill="${hair}"/>`;
+  if (style === 'bun') back = `<circle cx="50" cy="19" r="9" fill="${hair}"/>`;
+  if (style === 'curly') for (let i = 0; i < 11; i++) { const a = Math.PI * (0.95 + i * 0.11); back += `<circle cx="${(50 + Math.cos(a) * 21).toFixed(1)}" cy="${(44 + Math.sin(a) * 22).toFixed(1)}" r="7.5" fill="${hair}"/>`; }
+  if (style === 'short') front = `<path d="M31 46 C29 30 39 23 51 23 C63 23 72 31 69 46 C66 38 60 33.5 50 34 C42 34.5 35 38.5 31 46 Z" fill="${hair}"/>`;
+  if (style === 'long' || style === 'bob') front = `<path d="M30 50 C28 31 39 23 51 23 C64 23 73 32 70 50 C67 39 60 34 49 34 C41 35 34 41 30 50 Z" fill="${hair}"/>`;
+  if (style === 'bun') front = `<path d="M31 44 C30 31 39 24 50 24 C61 24 70 31 69 44 C64 36 58 33 50 33 C42 33 36 36 31 44 Z" fill="${hair}"/>`;
+  if (style === 'curly') front = `<path d="M30 46 C29 31 39 24 50 24 C61 24 71 31 70 46 C66 37 59 33 50 33 C41 33 34 37 30 46 Z" fill="${hair}"/>`;
+  if (style === 'buzz') front = `<path d="M31 43 C30 31 39 25 50 25 C61 25 70 31 69 43 C64 36 58 34 50 34 C42 34 36 36 31 43 Z" fill="${hair}" opacity=".55"/>`;
+  let glasses = '';
+  if (L.glasses === 'round') glasses = `<g fill="none" stroke="${ink}" stroke-width="1.3"><circle cx="42" cy="50" r="5.2"/><circle cx="58" cy="50" r="5.2"/><path d="M47.2 50 Q50 48.6 52.8 50"/></g>`;
+  if (L.glasses === 'square') glasses = `<g fill="none" stroke="${ink}" stroke-width="1.3"><rect x="36.4" y="46" width="11" height="8" rx="2"/><rect x="52.6" y="46" width="11" height="8" rx="2"/><path d="M47.4 49.5 Q50 48.3 52.6 49.5"/></g>`;
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="${id}" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></radialGradient></defs>
+    ${back}
+    <path d="M12 112 C14 86 31 77 50 77 C69 77 86 86 88 112 Z" fill="${top}"/>
+    <path d="M12 112 C14 86 31 77 50 77 C69 77 86 86 88 112 Z" fill="url(#${id})"/>
+    <rect x="43" y="62" width="14" height="19" rx="6" fill="${skin}"/>
+    <path d="M43 74 Q50 79 57 74 L57 70 L43 70 Z" fill="#000" opacity=".12"/>
+    <path d="M41 78 L50 89 L59 78" fill="${skin}"/>
+    <ellipse cx="31.5" cy="51" rx="3.2" ry="5" fill="${skin}"/><ellipse cx="68.5" cy="51" rx="3.2" ry="5" fill="${skin}"/>
+    <ellipse cx="50" cy="48" rx="19" ry="23" fill="${skin}"/><ellipse cx="50" cy="48" rx="19" ry="23" fill="url(#${id})"/>
+    ${front}
+    <path d="M37.5 44.2 Q42 42 46 44" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M54 44 Q58 42 62.5 44.2" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="42" cy="50" rx="2.4" ry="1.9" fill="${ink}"/><ellipse cx="58" cy="50" rx="2.4" ry="1.9" fill="${ink}"/>
+    <circle cx="42.8" cy="49.4" r=".7" fill="#fff"/><circle cx="58.8" cy="49.4" r=".7" fill="#fff"/>
+    <path d="M50 51.5 Q48.3 57.5 50.6 58.4" stroke="#000" stroke-opacity=".25" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <ellipse cx="38.5" cy="57.5" rx="3.6" ry="2" fill="#E8838A" opacity=".18"/><ellipse cx="61.5" cy="57.5" rx="3.6" ry="2" fill="#E8838A" opacity=".18"/>
+    <path d="M45 63.5 Q50 66.8 55 63.5" stroke="#9A4A40" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    ${glasses}</svg>`;
+}
+const personAva = (look, size) => `<span class="ava person" style="width:${size}px;height:${size}px">${personSVG(look)}</span>`;
+function personEditor(then) {
+  const cur = getPerson();
+  const look = Object.assign(defaultLook(), cur ? cur.look : {});
+  let name = cur ? cur.name : '';
+  const sw = (k) => LOOK[k].map((c, i) => `<button type="button" class="sw" data-k="${k}" data-i="${i}" aria-pressed="${String(i) === String(look[k])}" style="background:${c}" aria-label="${k} ${i + 1}"></button>`).join('');
+  const opt = (k) => LOOK[k].map((v) => `<button type="button" class="chip-opt" data-k="${k}" data-i="${v}" aria-pressed="${v === look[k]}">${txt(LOOK_NAMES[k][v])}</button>`).join('');
+  sheet(`<h2>${cur ? T('编辑我的形象', 'Edit my look') : T('设计你的人物形象', 'Design yourself')}</h2>
+    <p class="muted" style="margin:0;font-size:13px">${T(`这是你自己。一个人最多可以养 ${MAX_DOGS} 只狗狗。`, `This is you. One person can have up to ${MAX_DOGS} dogs.`)}</p>
+    <div id="pe-prev" style="justify-self:center">${personAva(look, 120)}</div>
+    <form class="form" id="peform">
+      <label>${T('你的名字', 'Your name')}<input type="text" id="pe-name" maxlength="16" value="${esc(name)}" placeholder="${T('例如：小林', 'e.g. Lin')}"></label>
+      <div class="pick"><span>${T('肤色', 'Skin')}</span><div class="sws">${sw('skin')}</div></div>
+      <div class="pick"><span>${T('发型', 'Hair')}</span><div class="opts">${opt('hair')}</div></div>
+      <div class="pick"><span>${T('发色', 'Hair color')}</span><div class="sws">${sw('hairColor')}</div></div>
+      <div class="pick"><span>${T('衣服', 'Top')}</span><div class="sws">${sw('top')}</div></div>
+      <div class="pick"><span>${T('眼镜', 'Glasses')}</span><div class="opts">${opt('glasses')}</div></div>
+      <div class="row"><button class="btn" type="submit">${T('保存', 'Save')}</button><button class="btn ghost" type="button" data-act="close">${T('取消', 'Cancel')}</button></div>
+    </form>`);
+  $('#peform').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    e.stopPropagation();
+    look[b.dataset.k] = b.dataset.i;
+    $('#peform').querySelectorAll(`button[data-k="${b.dataset.k}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('#pe-prev').innerHTML = personAva(look, 120);
+  });
+  $('#peform').addEventListener('submit', (e) => {
+    e.preventDefault();
+    name = $('#pe-name').value.trim();
+    if (!name) { toast(T('写上你的名字吧', 'Add your name')); return; }
+    const v = { id: cur ? cur.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name, look };
+    setPerson(v);
+    if (state) { state.me.owner = v; save(); }
+    $('#layer').innerHTML = '';
+    if (then) then(); else if (state) render(); else showLanding();
+  });
+}
+
 /* ---------- welcome screen ---------- */
 function showLanding() {
   const list = accounts();
-  const sub = (a) => `${bn(a.breed)} · ${esc(a.company || 'Dogwood')}`;
+  const person = getPerson();
+  const full = list.length >= MAX_DOGS;
+  const tiles = list.map((a) => `<div class="dog-tile"><button class="tile-btn" data-act="login" data-v="${a.id}" aria-label="${T('继续玩', 'Continue as')} ${esc((EN() ? a.nameEn : a.name) || a.name || a.nameEn)}">${ava(a.breed, 76, a.id, false, a.photo ? (PHOTOS[a.photo] || a.photo) : null)}<span class="name">${esc((EN() ? a.nameEn : a.name) || a.name || a.nameEn)}</span><span class="sub">${bn(a.breed)}</span></button><button class="forget" data-act="forget" data-v="${a.id}" aria-label="${T('移除', 'Remove')}">×</button></div>`).join('');
+  const empty = full ? '' : `<div class="dog-tile"><button class="tile-btn add" data-act="signup"><span class="ava add-ava" style="width:76px;height:76px">+</span><span class="name">${list.length ? T('再养一只', 'Add a dog') : T('创建狗狗', 'Create a dog')}</span><span class="sub">${list.length}/${MAX_DOGS}</span></button></div>`;
   $('#layer').innerHTML = `<div class="onb landing" id="landing" role="dialog" aria-modal="true" aria-labelledby="land-t"><div class="onb-in">
-    <div class="row" style="justify-content:space-between"><span class="eyebrow">Animal Network</span>
+    <div class="row" style="justify-content:space-between"><span class="eyebrow">${T('山海人间', 'Mountains and Seas')}</span>
       <div class="seg" style="width:120px" role="group" aria-label="Language"><button type="button" data-act="landingLang" data-v="zh" aria-pressed="${!EN()}">中文</button><button type="button" data-act="landingLang" data-v="en" aria-pressed="${EN()}">EN</button></div></div>
-    ${heroHTML('Animal Network', T('欢迎来到西雅图', 'Welcome to Seattle'), T('在 Dogwood 上班的狗狗们，下班后都住在这里。', 'The dogs who work at Dogwood all live here after hours.'), true)}
-    <h1 id="land-t" class="sr-only">Animal Network</h1>
-    ${list.length ? `<div class="section-title"><h2>${T('这台设备上的狗狗', 'Dogs on this device')}</h2><small>${T('点一下继续玩', 'Tap to continue')}</small></div>
-      <div class="list">${list.map((a) => `<div class="dog-card"><button class="acct" data-act="login" data-v="${a.id}">${ava(a.breed, 52, a.id, false, a.photo ? (PHOTOS[a.photo] || a.photo) : null)}<span class="grow"><span class="name">${esc((EN() ? a.nameEn : a.name) || a.name || a.nameEn)}</span><span class="sub">${sub(a)}</span></span><span class="chev" aria-hidden="true">›</span></button><button class="forget" data-act="forget" data-v="${a.id}" aria-label="${T('移除', 'Remove')}">×</button></div>`).join('')}</div>` : ''}
-    <button class="btn big" data-act="signup">${list.length ? T('再创建一只狗狗', 'Create another dog') : T('创建我的狗狗', 'Create my dog')}</button>
+    ${heroHTML(T('Dogwood · 西雅图', 'Dogwood · Seattle'), T('欢迎来到西雅图', 'Welcome to Seattle'), T('在 Dogwood 上班的狗狗们，下班后都住在这里。', 'The dogs who work at Dogwood all live here after hours.'), true)}
+    <h1 id="land-t" class="sr-only">${T('山海人间', 'Mountains and Seas')}</h1>
+    <div class="section-title"><h2>${T('我的狗狗', 'My dogs')}</h2><small>${list.length ? T(`点一下继续玩 · ${list.length}/${MAX_DOGS}`, `Tap to continue · ${list.length}/${MAX_DOGS}`) : T(`最多 ${MAX_DOGS} 只`, `Up to ${MAX_DOGS}`)}</small></div>
+    <div class="dog-tiles">${tiles}${empty}</div>
+    <div class="section-title"><h2>${T('我', 'Me')}</h2><small>${T('狗狗们的主人', 'The person behind the dogs')}</small></div>
+    ${person
+      ? `<div class="person-card">${personAva(person.look, 96)}<div class="grow"><div class="pname">${esc(person.name)}</div><div class="muted" style="font-size:13px">${T(`养了 ${list.length} 只狗狗`, `${list.length} dog${list.length === 1 ? '' : 's'}`)}</div></div><button class="btn sm ghost" data-act="editPerson">${T('编辑形象', 'Edit look')}</button></div>`
+      : `<button class="person-card empty-person" data-act="editPerson">${personAva(null, 96)}<div class="grow"><div class="pname">${T('设计你的人物形象', 'Design yourself')}</div><div class="muted" style="font-size:13px">${T('先做一个你自己，再给你养狗狗。', 'Make a portrait of you first, then add your dogs.')}</div></div><span class="chev">›</span></button>`}
     ${NET.online ? `<button class="btn ghost big" data-act="codeLogin">${T('用登录码登录', 'Sign in with a code')}</button><p class="muted" style="margin:0;font-size:13px;text-align:center">${T('在别的手机上玩过？在那台手机的「我的」里拿登录码。', 'Played on another phone? Get a code from Me on that phone.')}</p>` : ''}
   </div></div>`;
 }
@@ -1672,6 +1798,7 @@ async function enter() {
   if (state.me.photo === undefined) state.me.photo = state.me.name === '夏雨荷' && state.me.breed === 'gsd' ? 'xia' : null;
   if (state.me.profileDone === undefined) { state.me.profileDone = false; if (state.me.name === '阿德') state.me.name = '夏雨荷'; }
   if (!state.joinDay) state.joinDay = state.day;
+  if (!state.me.owner && getPerson()) state.me.owner = getPerson();
   if (state.day > today()) state.day = today();
   if (state.me.energyScale !== 1000) { state.me.energy = Math.round((state.me.energy || 0) / 100 * maxE()); state.me.energyScale = 1000; }
   const mine = state;

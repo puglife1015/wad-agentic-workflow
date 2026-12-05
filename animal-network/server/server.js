@@ -1,4 +1,4 @@
-// Animal Network game server.
+// 山海人间 (Mountains and Seas) game server.
 // Zero dependencies: Node.js 22.5+ (node:http + node:sqlite).
 // Serves the API under /api and, if present, the web app from ../www.
 //
@@ -80,6 +80,10 @@ for (const col of ["start_time TEXT NOT NULL DEFAULT ''", "end_time TEXT NOT NUL
   'reminder INTEGER', "tz TEXT NOT NULL DEFAULT 'America/Los_Angeles'", 'seq INTEGER NOT NULL DEFAULT 0', 'updated_at INTEGER']) {
   try { db.exec('ALTER TABLE events ADD COLUMN ' + col); } catch (e) { /* column already there */ }
 }
+for (const col of ["owner_id TEXT NOT NULL DEFAULT ''", "owner_name TEXT NOT NULL DEFAULT ''", "owner_look TEXT NOT NULL DEFAULT ''"]) {
+  try { db.exec('ALTER TABLE players ADD COLUMN ' + col); } catch (e) { /* column already there */ }
+}
+const MAX_DOGS_PER_PERSON = 3;
 try { db.exec('ALTER TABLE players ADD COLUMN cal_token TEXT'); } catch (e) { /* column already there */ }
 try { db.exec("ALTER TABLE players ADD COLUMN company TEXT NOT NULL DEFAULT 'Dogwood'"); } catch (e) { /* column already there */ }
 
@@ -102,6 +106,14 @@ function cleanProfile(b, partial) {
   if (!partial || 'breed' in b) { if (!BREEDS.includes(b.breed)) bad('bad_breed'); out.breed = b.breed; }
   if ('dept' in b) out.dept = str(b.dept, 12);
   if ('company' in b) out.company = str(b.company, 24) || 'Dogwood';
+  // The person behind the dog: one person can have up to three dogs.
+  if (b.owner && typeof b.owner === 'object') {
+    out.owner_id = str(b.owner.id, 64); out.owner_name = str(b.owner.name, 16);
+    const look = b.owner.look && typeof b.owner.look === 'object' ? b.owner.look : {};
+    const clean = {};
+    for (const k of ['skin', 'hair', 'hairColor', 'top', 'glasses']) if (typeof look[k] === 'string' || typeof look[k] === 'number') clean[k] = String(look[k]).slice(0, 12);
+    out.owner_look = JSON.stringify(clean);
+  }
   if ('bio' in b) out.bio = str(b.bio, 60);
   if ('bday' in b) { const v = str(b.bday, 5); if (v && !/^\d{2}-\d{2}$/.test(v)) bad('bad_bday'); out.bday = v; }
   if ('lang' in b) out.lang = b.lang === 'en' ? 'en' : 'zh';
@@ -115,6 +127,7 @@ function cleanProfile(b, partial) {
 const publicPlayer = (p, day) => ({
   id: p.id, name: p.name, nameEn: p.name_en, breed: p.breed, dept: p.dept, company: p.company, bio: p.bio, bday: p.bday,
   photo: p.photo ? `api/photos/${p.id}?v=${p.photo_ver}` : null,
+  owner: p.owner_name ? { id: p.owner_id, name: p.owner_name, look: p.owner_look ? JSON.parse(p.owner_look) : {} } : null,
   loc: p.loc_day === day ? p.loc : 'dogwood', active: p.loc_day === day, seenAt: p.seen_at
 });
 function feed(actor, kind, data) {
@@ -151,6 +164,7 @@ route('GET', '/api/health', () => ({ ok: true, inviteRequired: !!INVITE_CODE, pl
 route('POST', '/api/join', ({ body }) => {
   if (INVITE_CODE && str(body.inviteCode, 64) !== INVITE_CODE) throw new HttpError(403, 'bad_invite', 'Wrong invite code');
   const p = cleanProfile(body, false);
+  if (p.owner_id && db.prepare('SELECT COUNT(*) n FROM players WHERE owner_id = ?').get(p.owner_id).n >= MAX_DOGS_PER_PERSON) throw new HttpError(409, 'too_many_dogs', 'One person can have up to 3 dogs');
   const id = crypto.randomUUID();
   const token = crypto.randomBytes(24).toString('base64url');
   const t = now();
@@ -158,6 +172,7 @@ route('POST', '/api/join', ({ body }) => {
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
     .run(id, sha(token), p.name, p.name_en, p.breed, p.dept || '', p.bio || '', p.bday || '', p.lang || 'zh', p.photo || null, t, t, t);
   if (p.company) db.prepare('UPDATE players SET company = ? WHERE id = ?').run(p.company, id);
+  if (p.owner_id) db.prepare('UPDATE players SET owner_id = ?, owner_name = ?, owner_look = ? WHERE id = ?').run(p.owner_id, p.owner_name, p.owner_look, id);
   db.prepare('INSERT INTO tokens (token_hash, player_id, created_at) VALUES (?, ?, ?)').run(sha(token), id, t);
   feed(id, 'join', {});
   return { token, id };
@@ -397,14 +412,14 @@ route('GET', '/api/cal/:file', ({ params }) => {
   if (!me) throw new HttpError(404, 'no_calendar');
   const en = me.lang === 'en';
   const name = (p) => (en ? p.name_en || p.name : p.name || p.name_en);
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dogwood//Animal Network//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:${icsEsc('Animal Network · ' + name(me))}`, 'X-WR-TIMEZONE:America/Los_Angeles', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dogwood//Mountains and Seas//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${icsEsc((en ? 'Mountains and Seas · ' : '山海人间 · ') + name(me))}`, 'X-WR-TIMEZONE:America/Los_Angeles', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
   const events = db.prepare(`SELECT e.*, p.name AS host_name, p.name_en AS host_name_en, (SELECT COUNT(*) FROM rsvps r2 WHERE r2.event_id = e.id) AS going
     FROM events e JOIN rsvps r ON r.event_id = e.id AND r.player_id = ? JOIN players p ON p.id = e.host ORDER BY e.date`).all(me.id);
   for (const e of events) {
     const where = (LOC_NAMES[e.loc] || [e.loc, e.loc])[en ? 1 : 0];
     const host = e.host === me.id ? (en ? 'you' : '你') : name({ name: e.host_name, name_en: e.host_name_en });
-    const desc = en ? `Hosted by ${host} · ${e.going} going · Animal Network` : `${host}发起 · ${e.going} 人报名 · Animal Network`;
+    const desc = en ? `Hosted by ${host} · ${e.going} going · Mountains and Seas` : `${host}发起 · ${e.going} 人报名 · 山海人间`;
     const when = [];
     if (e.start_time) {
       const st = zonedToUtc(e.date, e.start_time, e.tz || 'America/Los_Angeles');
@@ -423,7 +438,7 @@ route('GET', '/api/cal/:file', ({ params }) => {
     if (!/^\d{2}-\d{2}$/.test(f.bday || '')) continue;
     const d = `${year}-${f.bday}`;
     L.push('BEGIN:VEVENT', `UID:bday-${f.id}@animal-network`, `DTSTAMP:${stamp(f.created_at)}`, `DTSTART;VALUE=DATE:${icsDate(d)}`, `DTEND;VALUE=DATE:${icsDate(nextDay(d))}`,
-      'RRULE:FREQ=YEARLY', `SUMMARY:${icsEsc(en ? `${name(f)}'s birthday` : `${name(f)}的生日`)}`, `DESCRIPTION:${icsEsc(en ? 'Send a gift in Animal Network for extra friendship.' : '在 Animal Network 里送个礼物，好感加倍。')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+      'RRULE:FREQ=YEARLY', `SUMMARY:${icsEsc(en ? `${name(f)}'s birthday` : `${name(f)}的生日`)}`, `DESCRIPTION:${icsEsc(en ? 'Send a gift in Mountains and Seas for extra friendship.' : '在山海人间里送个礼物，好感加倍。')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
   }
   L.push('END:VCALENDAR');
   return { raw: Buffer.from(L.map(icsFold).join('\r\n') + '\r\n'), type: 'text/calendar; charset=utf-8', cache: 'no-cache' };
@@ -490,6 +505,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`Animal Network server on http://localhost:${PORT}${INVITE_CODE ? ' (invite code required)' : ''}`));
+  server.listen(PORT, () => console.log(`Mountains and Seas server on http://localhost:${PORT}${INVITE_CODE ? ' (invite code required)' : ''}`));
 }
 module.exports = { server, db };

@@ -1,4 +1,4 @@
-# Animal Network server + web app. Data lives in /data (mount a volume there).
+# 山海人间 (Mountains and Seas) server + web app. Data lives in /data (mount a volume there).
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json index.html manifest.webmanifest ./

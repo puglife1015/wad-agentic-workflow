@@ -2,7 +2,7 @@
   "name": "animal-network",
   "version": "0.1.0",
   "private": true,
-  "description": "Animal Network: a dog life sim set in Washington State, built for iOS.",
+  "description": "山海人间 (Mountains and Seas): a dog life sim and shared calendar for friends and family, built for iOS and the web.",
   "scripts": {
     "build": "node scripts/build-web.js",
     "start": "node scripts/build-web.js && node server/server.js",

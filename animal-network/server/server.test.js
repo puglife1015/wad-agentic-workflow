@@ -150,6 +150,17 @@ test('timed events carry address, notes, a reminder and edits into the calendar 
   assert.equal(e.start, '19:00'); assert.equal(e.address, '1 Pike St, Seattle'); assert.equal(e.reminder, 60);
 });
 
+test('a person can have up to three dogs, and coworkers see who owns each dog', async () => {
+  const owner = { id: 'person-xyz', name: '小林', look: { skin: '2', hair: 'bob', hairColor: '1', top: '0', glasses: 'round', evil: '<script>' } };
+  const dogs = [];
+  for (const n of ['A', 'B', 'C']) dogs.push((await api('POST', '/api/join', { inviteCode: 'woof', name: n, breed: 'corgi', owner })).body);
+  const fourth = await api('POST', '/api/join', { inviteCode: 'woof', name: 'D', breed: 'corgi', owner });
+  assert.equal(fourth.status, 409); assert.equal(fourth.body.error, 'too_many_dogs');
+  const sync = (await api('GET', '/api/sync?day=2026-12-05', null, dogs[0].token)).body;
+  const b = sync.players.find((x) => x.id === dogs[1].id);
+  assert.equal(b.owner.name, '小林'); assert.equal(b.owner.look.hair, 'bob'); assert.ok(!('evil' in b.owner.look));
+});
+
 test('rejects bad input', async () => {
   const p = (await api('POST', '/api/join', { inviteCode: 'woof', name: 'Rex', breed: 'gsd' })).body;
   assert.equal((await api('POST', '/api/join', { inviteCode: 'woof', name: '', breed: 'gsd' })).status, 400);
